@@ -18,10 +18,12 @@ import { logger } from '@/infra/logger'
 const ba = config.betterAuth
 
 // The state cookie check is off (skipStateCookieCheck), so nothing ties an
-// OAuth callback to the browser that started it. A link attaches the provider
-// account to the user named in the stored state, and that merges the
-// account's shadow member into them: it must end in that user's own session.
-const requireLinkSession = createAuthMiddleware(async ctx => {
+// OAuth callback to the browser that started it: a sign-in callback opened in
+// another browser signs that browser in. A link attaches the provider account
+// to the user named in the stored state, and that merges the account's shadow
+// member into them. So a link must end where it started: in the browser that
+// holds the signed state cookie, and in that user's session.
+const requireLinkStarter = createAuthMiddleware(async ctx => {
   if (ctx.path !== '/callback/:id') return
   const state = ctx.query?.state
   if (typeof state !== 'string') return
@@ -34,9 +36,17 @@ const requireLinkSession = createAuthMiddleware(async ctx => {
   }
   if (!link) return
 
+  const stateCookie = ctx.context.createAuthCookie('state')
+  const sameBrowser =
+    (await ctx.getSignedCookie(stateCookie.name, ctx.context.secret)) === state
   const session = await getSessionFromCtx(ctx)
-  if (session?.user.id === String(link.userId)) return
+  const sameUser = session?.user.id === String(link.userId)
+  if (sameBrowser && sameUser) return
 
+  logger.warn(
+    { userId: link.userId, sameBrowser, sameUser },
+    '[auth] refused to finish an account link'
+  )
   const target = new URL(errorURL ?? `${ctx.context.baseURL}/error`)
   target.searchParams.set('error', 'link_session_mismatch')
   throw ctx.redirect(target.toString())
@@ -48,9 +58,7 @@ type ProviderAccount = {
   accountId: string
 }
 
-// Runs when Better Auth creates an account row and again when it updates
-// one, so a link that failed the first time is repaired by the next sign-in.
-async function linkProviderIdentity(account: ProviderAccount) {
+async function linkIdentityOf(account: ProviderAccount) {
   const provider = account.providerId
   const providerUserId = account.accountId
 
@@ -91,6 +99,24 @@ async function linkProviderIdentity(account: ProviderAccount) {
     { memberId: realMember.id, provider, providerUserId },
     '[auth:hook] identity linked (shadow merged if any)'
   )
+}
+
+// Runs when Better Auth creates an account row and again when it updates
+// one, which it does on every sign-in with a provider. A throw here would
+// fail that sign-in, so it is logged: the next sign-in links the identity.
+async function linkProviderIdentity(account: ProviderAccount) {
+  try {
+    await linkIdentityOf(account)
+  } catch (error) {
+    logger.error(
+      {
+        error: String(error),
+        userId: account.userId,
+        provider: account.providerId,
+      },
+      '[auth:hook] linking the identity threw'
+    )
+  }
 }
 
 export const auth = betterAuth({
@@ -141,7 +167,7 @@ export const auth = betterAuth({
         },
       }),
   },
-  hooks: { before: requireLinkSession },
+  hooks: { before: requireLinkStarter },
   databaseHooks: {
     user: {
       create: {
