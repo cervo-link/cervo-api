@@ -79,8 +79,6 @@ function setErrorHandler(app: FastifyInstance) {
   })
 }
 
-export const swaggerSpecFile = resolve(import.meta.dirname, 'swagger/spec.json')
-
 function enableSagger(server: FastifyInstance) {
   if (config.app.NODE_ENV !== 'dev') {
     return
@@ -118,21 +116,17 @@ function enableSagger(server: FastifyInstance) {
   server.register(fastifySwaggerUi, {
     routePrefix: '/swagger',
   })
-
-  if (config.app.NODE_ENV === 'dev') {
-    server.ready(async () => {
-      await writeSwaggerSpec(server, swaggerSpecFile)
-    })
-  }
 }
 
-export async function writeSwaggerSpec(
-  server: FastifyInstance,
-  specFile: string
-) {
+const SWAGGER_SPEC_FILE = resolve(import.meta.dirname, 'swagger/spec.json')
+
+// The web app, the bot and the extensions generate their clients from this
+// file. Call it once the app is ready: the dev server and
+// `bun run openapi:generate` each do, and wait for it.
+export async function writeSwaggerSpec(server: FastifyInstance) {
   const apiSpec = JSON.stringify(server.swagger() || {}, null, 2)
 
-  await Bun.write(specFile, apiSpec)
+  await Bun.write(SWAGGER_SPEC_FILE, apiSpec)
 }
 
 export function transformSwaggerSchema(
