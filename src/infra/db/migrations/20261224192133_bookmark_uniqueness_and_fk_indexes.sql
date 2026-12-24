@@ -1,3 +1,8 @@
+-- An earlier migration dropped and re-created the embedding column, so a row
+-- can be "ready" without an embedding: search never finds it. Mark it failed,
+-- so that it can be processed again and does not win over a searchable copy.
+UPDATE "bookmarks" SET "status" = 'failed', "failure_reason" = 'Embedding missing'
+WHERE "status" = 'ready' AND "embedding" IS NULL;--> statement-breakpoint
 -- Nothing prevented a workspace from holding the same link more than once.
 -- Keep one row per link (a "ready" one when there is one, otherwise the
 -- newest) so that the unique index below can be created.
