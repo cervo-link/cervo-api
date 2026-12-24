@@ -3,9 +3,9 @@ import type {
   InsertWorkspaceInvite,
   WorkspaceInvite,
 } from '@/domain/entities/workspace-invite'
-import { withSpan } from '@/infra/utils/with-span'
 import { db } from '@/infra/db'
 import { members, workspaceInvites, workspaces } from '@/infra/db/schema'
+import { withSpan } from '@/infra/utils/with-span'
 
 export async function insertWorkspaceInvite(
   invite: InsertWorkspaceInvite
@@ -52,10 +52,7 @@ export async function findInviteInfoByToken(
         usedAt: workspaceInvites.usedAt,
       })
       .from(workspaceInvites)
-      .innerJoin(
-        workspaces,
-        eq(workspaceInvites.workspaceId, workspaces.id)
-      )
+      .innerJoin(workspaces, eq(workspaceInvites.workspaceId, workspaces.id))
       .innerJoin(members, eq(workspaceInvites.createdBy, members.id))
       .where(eq(workspaceInvites.token, token))
     return result ?? null

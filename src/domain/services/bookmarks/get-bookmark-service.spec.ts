@@ -143,7 +143,10 @@ describe('getBookmarks', () => {
   it('should return bookmarks from all member workspaces when workspace is personal', async () => {
     const member = await makeMember()
 
-    const personalWorkspace = await makeWorkspace({ isPersonal: true, ownerId: member.id })
+    const personalWorkspace = await makeWorkspace({
+      isPersonal: true,
+      ownerId: member.id,
+    })
     await makeMembership(personalWorkspace.id, member.id)
 
     const otherWorkspace = await makeWorkspace({ ownerId: member.id })

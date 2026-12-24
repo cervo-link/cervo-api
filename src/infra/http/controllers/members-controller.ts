@@ -22,7 +22,9 @@ export async function createMemberController(
   reply: FastifyReply
 ) {
   return withSpan('create-member', async () => {
-    const { name, username, email } = createMemberBodySchemaRequest.parse(request.body)
+    const { name, username, email } = createMemberBodySchemaRequest.parse(
+      request.body
+    )
 
     const member = await createMember({ name, username, email })
 
@@ -37,7 +39,9 @@ export async function getMeController(
   reply: FastifyReply
 ) {
   const workspace = await findByOwnerId(request.member.id)
-  return reply.status(200).send({ member: request.member, workspace: workspace ?? null })
+  return reply
+    .status(200)
+    .send({ member: request.member, workspace: workspace ?? null })
 }
 
 export async function syncMemberController(
@@ -72,7 +76,10 @@ export async function syncMemberController(
     })
 
     if (result instanceof DomainError) {
-      logger.error({ message: result.message }, '[syncMember] failed to create member')
+      logger.error(
+        { message: result.message },
+        '[syncMember] failed to create member'
+      )
       return replyWithError(reply, result)
     }
 
@@ -88,7 +95,11 @@ export async function resolveMemberController(
     const { provider, providerUserId, displayName } =
       resolveMemberBodySchema.parse(request.body)
 
-    const member = await resolveOrCreateMember({ provider, providerUserId, displayName })
+    const member = await resolveOrCreateMember({
+      provider,
+      providerUserId,
+      displayName,
+    })
 
     if (member instanceof DomainError) return replyWithError(reply, member)
 

@@ -69,7 +69,10 @@ describe('joinWaitingListController', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/waiting-list',
-      payload: { email: `noauth-${Date.now()}@example.com`, allowPromoEmails: false },
+      payload: {
+        email: `noauth-${Date.now()}@example.com`,
+        allowPromoEmails: false,
+      },
     })
 
     expect(response.statusCode).toBe(201)

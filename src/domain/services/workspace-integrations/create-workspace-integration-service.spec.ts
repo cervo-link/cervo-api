@@ -35,7 +35,9 @@ describe('createWorkspaceIntegration', () => {
 
   it('should return IntegrationAlreadyExists on duplicate provider+providerId', async () => {
     const workspace = await makeWorkspace()
-    const existing = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+    const existing = await makeWorkspaceIntegration({
+      workspaceId: workspace.id,
+    })
 
     const result = await createWorkspaceIntegration({
       workspaceId: workspace.id,

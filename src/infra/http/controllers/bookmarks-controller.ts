@@ -193,7 +193,10 @@ export async function deleteBookmarkController(
       return reply.status(404).send({ message: 'Bookmark not found' })
     }
 
-    const role = await findMembershipRole(bookmark.workspaceId, request.member.id)
+    const role = await findMembershipRole(
+      bookmark.workspaceId,
+      request.member.id
+    )
     if (defineAbilitiesFor(role).cannot('manage', 'Link')) {
       return reply
         .status(403)

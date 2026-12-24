@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify'
+import { apiRoutes } from './api'
 import { authRoutes } from './auth-routes'
 import { healthcheckRoute } from './healthcheck'
-import { waitingListRoutes } from './waiting-list-routes'
-import { apiRoutes } from './api'
 import { integrationsRoutes } from './integrations'
+import { waitingListRoutes } from './waiting-list-routes'
 
 export function routes(server: FastifyInstance) {
   server.register(healthcheckRoute)

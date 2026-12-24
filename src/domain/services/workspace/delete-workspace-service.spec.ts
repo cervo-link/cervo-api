@@ -26,7 +26,10 @@ describe('deleteWorkspace', () => {
 
   it('should return 403 when workspace is personal', async () => {
     const owner = await makeMember()
-    const workspace = await makeWorkspace({ ownerId: owner.id, isPersonal: true })
+    const workspace = await makeWorkspace({
+      ownerId: owner.id,
+      isPersonal: true,
+    })
 
     const result = await deleteWorkspace(workspace.id)
 

@@ -8,7 +8,10 @@ import { schema } from '../schema'
 import { getPgError } from '../utils/get-pg-error'
 
 type BookmarkUpdates = Partial<
-  Pick<Bookmark, 'status' | 'title' | 'description' | 'tags' | 'embedding' | 'failureReason'>
+  Pick<
+    Bookmark,
+    'status' | 'title' | 'description' | 'tags' | 'embedding' | 'failureReason'
+  >
 >
 
 export async function insertBookmark(

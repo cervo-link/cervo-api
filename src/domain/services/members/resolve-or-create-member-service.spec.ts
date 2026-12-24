@@ -50,7 +50,10 @@ describe('resolveOrCreateMember', () => {
     })
 
     assert(!(result instanceof DomainError))
-    const identity = await findMemberByProviderIdentity('discord', providerUserId)
+    const identity = await findMemberByProviderIdentity(
+      'discord',
+      providerUserId
+    )
     expect(identity).not.toBeNull()
     expect(identity?.id).toBe(result.id)
   })

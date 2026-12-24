@@ -9,7 +9,10 @@ function uniqueEmail(): string {
   return `${faker.string.alphanumeric(8)}-${Date.now()}@example.com`.toLowerCase()
 }
 
-type SignUpBody = { token: string; user: { id: string; email: string; name: string } }
+type SignUpBody = {
+  token: string
+  user: { id: string; email: string; name: string }
+}
 type SignInBody = { token: string; user: { email: string } }
 
 describe('authController (email + password)', () => {

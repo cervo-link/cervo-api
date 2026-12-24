@@ -37,7 +37,12 @@ export async function createBookmark(
     }
 
     setImmediate(() => {
-      processBookmark(result.id, scrappingService, embeddingService, summarizeService)
+      processBookmark(
+        result.id,
+        scrappingService,
+        embeddingService,
+        summarizeService
+      )
     })
 
     return result

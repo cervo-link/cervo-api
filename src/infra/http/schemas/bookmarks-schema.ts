@@ -20,7 +20,9 @@ export const createBookmarkBodySchemaRequest = z.object({
 export const createBookmarkBodySchemaResponse = {
   500: z.object({ message: z.string() }).describe('Failed to create bookmark'),
   400: z.object({ message: z.string() }).describe('Failed to create bookmark'),
-  404: z.object({ message: z.string() }).describe('Workspace or member not found'),
+  404: z
+    .object({ message: z.string() })
+    .describe('Workspace or member not found'),
   201: z
     .object({ id: z.string(), status: z.string() })
     .describe('Bookmark submitted for processing'),
@@ -33,7 +35,9 @@ export const retryBookmarkParamsSchema = z.object({
 export const retryBookmarkResponseSchema = {
   200: z.object({ message: z.string() }).describe('Retry triggered'),
   404: z.object({ message: z.string() }).describe('Bookmark not found'),
-  409: z.object({ message: z.string() }).describe('Bookmark not in failed state'),
+  409: z
+    .object({ message: z.string() })
+    .describe('Bookmark not in failed state'),
 }
 
 export const getBookmarksQuerySchemaRequest = z.object({
@@ -70,11 +74,9 @@ export const getBookmarkByIdResponseSchema = {
 }
 
 export const getBookmarksBodySchemaResponse = {
-  500: z
-    .object({ message: z.string() })
-    .describe('Failed to get bookmarks'),
-  400: z
-    .object({ message: z.string() })
-    .describe('Failed to get bookmarks'),
-  200: z.array(bookmarkWithExplanationSchema).describe('Bookmarks retrieved successfully'),
+  500: z.object({ message: z.string() }).describe('Failed to get bookmarks'),
+  400: z.object({ message: z.string() }).describe('Failed to get bookmarks'),
+  200: z
+    .array(bookmarkWithExplanationSchema)
+    .describe('Bookmarks retrieved successfully'),
 }

@@ -21,11 +21,17 @@ export async function createMemberFromOAuth(params: {
     })
 
     if (member instanceof DomainError) {
-      logger.error({ message: member.message }, '[createMemberFromOAuth] insertMember failed')
+      logger.error(
+        { message: member.message },
+        '[createMemberFromOAuth] insertMember failed'
+      )
       return member
     }
 
-    logger.info({ memberId: member.id }, '[createMemberFromOAuth] member inserted')
+    logger.info(
+      { memberId: member.id },
+      '[createMemberFromOAuth] member inserted'
+    )
 
     const workspace = await createWorkspace({
       name: 'Personal',
@@ -36,9 +42,15 @@ export async function createMemberFromOAuth(params: {
     })
 
     if (workspace instanceof DomainError) {
-      logger.error({ memberId: member.id, message: workspace.message }, '[createMemberFromOAuth] createWorkspace failed')
+      logger.error(
+        { memberId: member.id, message: workspace.message },
+        '[createMemberFromOAuth] createWorkspace failed'
+      )
     } else {
-      logger.info({ workspaceId: workspace.id }, '[createMemberFromOAuth] Personal workspace created')
+      logger.info(
+        { workspaceId: workspace.id },
+        '[createMemberFromOAuth] Personal workspace created'
+      )
     }
 
     return member

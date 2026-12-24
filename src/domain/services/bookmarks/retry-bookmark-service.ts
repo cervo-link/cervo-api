@@ -27,10 +27,18 @@ export async function retryBookmark(
       return new BookmarkNotInFailedState()
     }
 
-    await updateBookmark(bookmarkId, { status: 'submitted', failureReason: null })
+    await updateBookmark(bookmarkId, {
+      status: 'submitted',
+      failureReason: null,
+    })
 
     setImmediate(() => {
-      processBookmark(bookmarkId, scrappingService, embeddingService, summarizeService)
+      processBookmark(
+        bookmarkId,
+        scrappingService,
+        embeddingService,
+        summarizeService
+      )
     })
 
     return null

@@ -43,7 +43,10 @@ describe('createMemberIdentityController', () => {
       method: 'POST',
       url: '/integrations/v1/members/00000000-0000-0000-0000-000000000000/identities',
       headers: { authorization: `Bearer ${API_KEY}` },
-      payload: { provider: 'discord', providerUserId: `discord-notfound-${Date.now()}` },
+      payload: {
+        provider: 'discord',
+        providerUserId: `discord-notfound-${Date.now()}`,
+      },
     })
 
     expect(response.statusCode).toBe(404)
@@ -53,7 +56,11 @@ describe('createMemberIdentityController', () => {
   it('should return 422 when identity already exists', async () => {
     const member = await makeMember()
     const providerUserId = `discord-dup-${Date.now()}`
-    await makeMemberPlatformIdentity({ memberId: member.id, provider: 'discord', providerUserId })
+    await makeMemberPlatformIdentity({
+      memberId: member.id,
+      provider: 'discord',
+      providerUserId,
+    })
 
     const response = await app.inject({
       method: 'POST',
@@ -63,7 +70,9 @@ describe('createMemberIdentityController', () => {
     })
 
     expect(response.statusCode).toBe(422)
-    expect(JSON.parse(response.body)).toEqual({ message: 'Platform identity already exists' })
+    expect(JSON.parse(response.body)).toEqual({
+      message: 'Platform identity already exists',
+    })
   })
 })
 
@@ -87,7 +96,11 @@ describe('POST /members/me/identities', () => {
     const member = await makeMember()
     currentMember = member
     const providerUserId = `me-dup-${Date.now()}`
-    await makeMemberPlatformIdentity({ memberId: member.id, provider: 'discord', providerUserId })
+    await makeMemberPlatformIdentity({
+      memberId: member.id,
+      provider: 'discord',
+      providerUserId,
+    })
 
     const response = await app.inject({
       method: 'POST',
@@ -105,7 +118,11 @@ describe('POST /members/me/identities', () => {
     const real = await makeMember()
     const other = await makeMember({ userId: faker.string.uuid() })
     const providerUserId = `me-other-real-${Date.now()}`
-    await makeMemberPlatformIdentity({ memberId: other.id, provider: 'discord', providerUserId })
+    await makeMemberPlatformIdentity({
+      memberId: other.id,
+      provider: 'discord',
+      providerUserId,
+    })
     currentMember = real
 
     const response = await app.inject({
@@ -122,9 +139,17 @@ describe('POST /members/me/identities', () => {
 
   it('should merge shadow member and return 201 when identity belongs to a shadow', async () => {
     const real = await makeMember()
-    const shadow = await makeMember({ email: null, username: null, userId: null })
+    const shadow = await makeMember({
+      email: null,
+      username: null,
+      userId: null,
+    })
     const providerUserId = `me-shadow-${Date.now()}`
-    await makeMemberPlatformIdentity({ memberId: shadow.id, provider: 'discord', providerUserId })
+    await makeMemberPlatformIdentity({
+      memberId: shadow.id,
+      provider: 'discord',
+      providerUserId,
+    })
     currentMember = real
 
     const response = await app.inject({
@@ -153,8 +178,14 @@ describe('POST /members/me/identities', () => {
 describe('GET /members/me/identities', () => {
   it('should return all identities linked to the authenticated member', async () => {
     const member = await makeMember()
-    await makeMemberPlatformIdentity({ memberId: member.id, provider: 'discord' })
-    await makeMemberPlatformIdentity({ memberId: member.id, provider: 'github' })
+    await makeMemberPlatformIdentity({
+      memberId: member.id,
+      provider: 'discord',
+    })
+    await makeMemberPlatformIdentity({
+      memberId: member.id,
+      provider: 'github',
+    })
     currentMember = member
 
     const response = await app.inject({
@@ -165,9 +196,9 @@ describe('GET /members/me/identities', () => {
     expect(response.statusCode).toBe(200)
     const body = JSON.parse(response.body)
     expect(body.identities).toHaveLength(2)
-    expect(body.identities.map((i: { provider: string }) => i.provider)).toEqual(
-      expect.arrayContaining(['discord', 'github'])
-    )
+    expect(
+      body.identities.map((i: { provider: string }) => i.provider)
+    ).toEqual(expect.arrayContaining(['discord', 'github']))
   })
 
   it('should return empty array when member has no linked identities', async () => {
@@ -198,7 +229,11 @@ describe('findMemberByIdentityController', () => {
   it('should find a member by platform identity', async () => {
     const member = await makeMember()
     const providerUserId = `discord-find-${Date.now()}`
-    await makeMemberPlatformIdentity({ memberId: member.id, provider: 'discord', providerUserId })
+    await makeMemberPlatformIdentity({
+      memberId: member.id,
+      provider: 'discord',
+      providerUserId,
+    })
 
     const response = await app.inject({
       method: 'GET',

@@ -4,10 +4,15 @@ import { getOtelLogger } from './telemetry/otel'
 type LogData = Record<string, unknown>
 type LogArgs = [string | LogData, string?]
 
-function emit(severityNumber: SeverityNumber, severityText: string, args: LogArgs) {
+function emit(
+  severityNumber: SeverityNumber,
+  severityText: string,
+  args: LogArgs
+) {
   const [first, second] = args
   const body = typeof first === 'string' ? first : (second ?? '')
-  const attributes = typeof first === 'object' ? (first as Record<string, string>) : {}
+  const attributes =
+    typeof first === 'object' ? (first as Record<string, string>) : {}
   getOtelLogger().emit({ severityNumber, severityText, body, attributes })
 }
 

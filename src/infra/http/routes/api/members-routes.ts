@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
-import { sessionAuth } from '@/infra/http/middlewares/session-auth'
 import {
   getMemberIdentitiesController,
   linkMemberIdentityController,
@@ -9,9 +8,10 @@ import {
   getMeController,
   syncMemberController,
 } from '@/infra/http/controllers/members-controller'
+import { sessionAuth } from '@/infra/http/middlewares/session-auth'
 import {
-  getMeResponseSchema,
   getMemberIdentitiesResponseSchema,
+  getMeResponseSchema,
   linkMemberIdentityBodySchema,
   linkMemberIdentityResponseSchema,
   syncMemberResponseSchema,
@@ -34,7 +34,8 @@ export async function apiMembersRoutes(app: FastifyInstance) {
     method: 'POST',
     url: '/members/sync',
     schema: {
-      description: 'Create member from active session if not exists (idempotent)',
+      description:
+        'Create member from active session if not exists (idempotent)',
       tags: ['members'],
       response: syncMemberResponseSchema,
     },
@@ -46,7 +47,8 @@ export async function apiMembersRoutes(app: FastifyInstance) {
     url: '/members/me/identities',
     onRequest: [sessionAuth],
     schema: {
-      description: 'Link a provider identity to the authenticated member, merging any shadow member',
+      description:
+        'Link a provider identity to the authenticated member, merging any shadow member',
       tags: ['members'],
       body: linkMemberIdentityBodySchema,
       response: linkMemberIdentityResponseSchema,
@@ -59,7 +61,8 @@ export async function apiMembersRoutes(app: FastifyInstance) {
     url: '/members/me/identities',
     onRequest: [sessionAuth],
     schema: {
-      description: 'List all provider identities linked to the authenticated member',
+      description:
+        'List all provider identities linked to the authenticated member',
       tags: ['members'],
       response: getMemberIdentitiesResponseSchema,
     },

@@ -10,8 +10,9 @@ export async function joinWaitingListController(
   reply: FastifyReply
 ) {
   return withSpan('join-waiting-list', async () => {
-    const { email, allowPromoEmails } =
-      joinWaitingListBodySchemaRequest.parse(request.body)
+    const { email, allowPromoEmails } = joinWaitingListBodySchemaRequest.parse(
+      request.body
+    )
 
     const result = await joinWaitingList({ email, allowPromoEmails })
 

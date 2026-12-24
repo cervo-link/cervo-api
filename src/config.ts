@@ -36,7 +36,9 @@ function getFirecrawlConfig() {
   const schema = z.object({
     FIRECRAWL_API_KEY: z.string().optional(),
     FIRECRAWL_URL: z.url().optional(),
-    SCRAPPING_PROVIDER: z.enum(['scrapping-bee', 'firecrawl']).default('scrapping-bee'),
+    SCRAPPING_PROVIDER: z
+      .enum(['scrapping-bee', 'firecrawl'])
+      .default('scrapping-bee'),
   })
 
   return schema.parse(process.env)
@@ -45,7 +47,9 @@ function getFirecrawlConfig() {
 function getOpenAIConfig() {
   const schema = z.object({
     OPENAI_API_KEY: z.string().optional(),
-    EMBEDDING_PROVIDER: z.enum(['embeddinggemma', 'openai']).default('embeddinggemma'),
+    EMBEDDING_PROVIDER: z
+      .enum(['embeddinggemma', 'openai'])
+      .default('embeddinggemma'),
     SUMMARIZE_PROVIDER: z.enum(['gemma', 'openai']).default('gemma'),
   })
 

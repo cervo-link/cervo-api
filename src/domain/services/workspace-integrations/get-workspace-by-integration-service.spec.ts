@@ -7,7 +7,9 @@ import { getWorkspaceByIntegration } from './get-workspace-by-integration-servic
 describe('getWorkspaceByIntegration', () => {
   it('should return a workspace for a known provider integration', async () => {
     const workspace = await makeWorkspace()
-    const integration = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+    const integration = await makeWorkspaceIntegration({
+      workspaceId: workspace.id,
+    })
 
     const result = await getWorkspaceByIntegration(
       integration.provider,

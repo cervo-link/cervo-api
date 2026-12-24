@@ -1,5 +1,5 @@
-import { OpenAISummarizeAdapter } from '@/infra/adapters/openai'
 import { GemmaAdapter } from '@/infra/adapters/gemma'
+import { OpenAISummarizeAdapter } from '@/infra/adapters/openai'
 import type { SummarizeService } from '../ports/summarize'
 
 type SummarizeServiceProvider = 'gemma' | 'openai'

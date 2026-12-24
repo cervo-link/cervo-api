@@ -3,7 +3,8 @@
   "files": {
     "includes": [
       "src/**",
-      "!src/infra/db/migrations"
+      "!src/infra/db/migrations",
+      "!src/infra/http/swagger/spec.json"
     ]
   },
   "formatter": {

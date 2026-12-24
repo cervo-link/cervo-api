@@ -4,13 +4,13 @@ import {
   createBookmarkController,
   getBookmarksController,
 } from '@/infra/http/controllers/bookmarks-controller'
+import { apiKeyAuth } from '@/infra/http/middlewares/api-key-auth'
 import {
   createBookmarkBodySchemaRequest,
   createBookmarkBodySchemaResponse,
   getBookmarksBodySchemaResponse,
   getBookmarksQuerySchemaRequest,
 } from '@/infra/http/schemas/bookmarks-schema'
-import { apiKeyAuth } from '@/infra/http/middlewares/api-key-auth'
 
 export async function integrationsBookmarksRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().route({

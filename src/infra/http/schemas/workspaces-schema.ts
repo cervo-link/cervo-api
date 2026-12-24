@@ -106,9 +106,13 @@ export const inviteMemberBodySchemaRequest = z.object({
 
 export const inviteMemberSchemaResponse = {
   500: z.object({ message: z.string() }).describe('Internal error'),
-  404: z.object({ message: z.string() }).describe('Workspace or member not found'),
+  404: z
+    .object({ message: z.string() })
+    .describe('Workspace or member not found'),
   403: z.object({ message: z.string() }).describe('Forbidden'),
-  422: z.object({ message: z.string() }).describe('Member already in workspace'),
+  422: z
+    .object({ message: z.string() })
+    .describe('Member already in workspace'),
   201: z.object({ message: z.string() }).describe('Member invited'),
 }
 
@@ -117,7 +121,9 @@ export const getWorkspacesByMemberParamsSchema = z.object({
 })
 
 export const getWorkspacesByMemberResponseSchema = {
-  200: z.object({ workspaces: z.array(workspaceShape) }).describe('List of workspaces'),
+  200: z
+    .object({ workspaces: z.array(workspaceShape) })
+    .describe('List of workspaces'),
   404: z.object({ message: z.string() }).describe('Member not found'),
   500: z.object({ message: z.string() }).describe('Failed to get workspaces'),
 }
@@ -161,7 +167,9 @@ const memberItemShape = z.object({
 export const listMembersSchemaResponse = {
   500: z.object({ message: z.string() }).describe('Internal error'),
   403: z.object({ message: z.string() }).describe('Forbidden'),
-  200: z.object({ members: z.array(memberItemShape) }).describe('List of workspace members'),
+  200: z
+    .object({ members: z.array(memberItemShape) })
+    .describe('List of workspace members'),
 }
 
 export const removeMemberParamsSchemaRequest = z.object({

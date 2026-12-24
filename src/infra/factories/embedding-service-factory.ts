@@ -1,5 +1,5 @@
-import { OpenAIEmbeddingAdapter } from '@/infra/adapters/openai'
 import { EmbeddingGemmaAdapter } from '@/infra/adapters/embeddinggemma'
+import { OpenAIEmbeddingAdapter } from '@/infra/adapters/openai'
 import type { EmbeddingService } from '../ports/embedding'
 
 type EmbeddingsProviders = 'embeddinggemma' | 'openai'

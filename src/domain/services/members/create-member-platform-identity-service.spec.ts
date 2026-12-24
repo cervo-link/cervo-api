@@ -1,8 +1,8 @@
 import assert from 'node:assert'
 import { describe, expect, it } from 'vitest'
+import { DomainError } from '@/domain/errors/domain-error'
 import { IdentityAlreadyExists } from '@/domain/errors/identity-already-exists'
 import { MemberNotFound } from '@/domain/errors/member-not-found'
-import { DomainError } from '@/domain/errors/domain-error'
 import { makeMember } from '@/tests/factories/make-member'
 import { createMemberPlatformIdentity } from './create-member-platform-identity-service'
 

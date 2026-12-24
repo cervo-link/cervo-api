@@ -1,5 +1,3 @@
-
-
 import type { Member } from '@/domain/entities/member'
 
 declare module 'fastify' {

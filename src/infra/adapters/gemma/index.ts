@@ -122,9 +122,7 @@ export async function explain(
 ): Promise<string[] | FailedToSummarize> {
   const url = config.gemma.GEMMA_URL
 
-  const numbered = summaries
-    .map((s, i) => `${i + 1}. ${s}`)
-    .join('\n')
+  const numbered = summaries.map((s, i) => `${i + 1}. ${s}`).join('\n')
 
   const prompt = `Given the search query "${query}", explain in one sentence why each of the following summaries is relevant. Reply with ONLY a numbered list matching the input order, no extra text:\n${numbered}`
 
@@ -148,7 +146,9 @@ export async function explain(
     .map(l => l.replace(/^\d+\.\s*/, '').trim())
     .filter(l => l.length > 0)
 
-  return lines.length > 0 ? lines : new FailedToSummarize('Empty explanation response')
+  return lines.length > 0
+    ? lines
+    : new FailedToSummarize('Empty explanation response')
 }
 
 export const GemmaAdapter: SummarizeService = {
@@ -160,11 +160,14 @@ export const GemmaAdapter: SummarizeService = {
     })
   },
   generateTitle: async (text: string, tracer: Tracer) => {
-    return tracer.startActiveSpan('generate-title-gemma-service', async span => {
-      const title = await generateTitle(text)
-      span.end()
-      return title
-    })
+    return tracer.startActiveSpan(
+      'generate-title-gemma-service',
+      async span => {
+        const title = await generateTitle(text)
+        span.end()
+        return title
+      }
+    )
   },
   generateTags: async (text: string, tracer: Tracer) => {
     return tracer.startActiveSpan('generate-tags-gemma-service', async span => {

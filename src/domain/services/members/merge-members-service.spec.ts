@@ -14,7 +14,11 @@ import { mergeMembers } from './merge-members-service'
 describe('mergeMembers', () => {
   it('should migrate bookmarks from shadow member to real member', async () => {
     const real = await makeMember()
-    const shadow = await makeMember({ email: null, username: null, userId: null })
+    const shadow = await makeMember({
+      email: null,
+      username: null,
+      userId: null,
+    })
     const workspace = await makeWorkspace({ ownerId: real.id })
 
     await makeBookmark({ workspaceId: workspace.id, memberId: shadow.id })
@@ -27,7 +31,11 @@ describe('mergeMembers', () => {
 
   it('should migrate memberships from shadow to real member', async () => {
     const real = await makeMember()
-    const shadow = await makeMember({ email: null, username: null, userId: null })
+    const shadow = await makeMember({
+      email: null,
+      username: null,
+      userId: null,
+    })
     const workspace = await makeWorkspace({ ownerId: real.id })
 
     await makeMembership(workspace.id, shadow.id)
@@ -39,7 +47,11 @@ describe('mergeMembers', () => {
 
   it('should skip memberships where real member is already a member', async () => {
     const real = await makeMember()
-    const shadow = await makeMember({ email: null, username: null, userId: null })
+    const shadow = await makeMember({
+      email: null,
+      username: null,
+      userId: null,
+    })
     const workspace = await makeWorkspace({ ownerId: real.id })
 
     await makeMembership(workspace.id, real.id)
@@ -52,8 +64,15 @@ describe('mergeMembers', () => {
 
   it('should delete shadow member and its identities after merge', async () => {
     const real = await makeMember()
-    const shadow = await makeMember({ email: null, username: null, userId: null })
-    await makeMemberPlatformIdentity({ memberId: shadow.id, provider: 'discord' })
+    const shadow = await makeMember({
+      email: null,
+      username: null,
+      userId: null,
+    })
+    await makeMemberPlatformIdentity({
+      memberId: shadow.id,
+      provider: 'discord',
+    })
 
     await mergeMembers(shadow.id, real.id)
 
@@ -76,15 +95,25 @@ describe('mergeMembers', () => {
   it('should return MemberNotFound when shadowMemberId does not exist', async () => {
     const real = await makeMember()
 
-    const result = await mergeMembers('00000000-0000-0000-0000-000000000000', real.id)
+    const result = await mergeMembers(
+      '00000000-0000-0000-0000-000000000000',
+      real.id
+    )
 
     expect(result).toBeInstanceOf(MemberNotFound)
   })
 
   it('should return MemberNotFound when realMemberId does not exist', async () => {
-    const shadow = await makeMember({ email: null, username: null, userId: null })
+    const shadow = await makeMember({
+      email: null,
+      username: null,
+      userId: null,
+    })
 
-    const result = await mergeMembers(shadow.id, '00000000-0000-0000-0000-000000000000')
+    const result = await mergeMembers(
+      shadow.id,
+      '00000000-0000-0000-0000-000000000000'
+    )
 
     expect(result).toBeInstanceOf(MemberNotFound)
   })

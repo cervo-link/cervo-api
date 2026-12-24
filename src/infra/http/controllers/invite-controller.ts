@@ -1,11 +1,11 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
+import { config } from '@/config'
 import { DomainError } from '@/domain/errors/domain-error'
 import { acceptInvite } from '@/domain/services/workspace/accept-invite-service'
 import { createInvite } from '@/domain/services/workspace/create-invite-service'
 import { getInviteInfo } from '@/domain/services/workspace/get-invite-service'
 import { replyWithError } from '@/infra/http/utils/reply-with'
 import { withSpan } from '@/infra/utils/with-span'
-import { config } from '@/config'
 import {
   acceptInviteParamsSchemaRequest,
   createInviteBodySchemaRequest,
@@ -21,8 +21,9 @@ export async function createInviteController(
     const { workspaceId } = createInviteParamsSchemaRequest.parse(
       request.params
     )
-    const { email, role, expiresInDays } =
-      createInviteBodySchemaRequest.parse(request.body)
+    const { email, role, expiresInDays } = createInviteBodySchemaRequest.parse(
+      request.body
+    )
 
     const result = await createInvite(
       workspaceId,
@@ -32,8 +33,7 @@ export async function createInviteController(
       expiresInDays
     )
 
-    if (result instanceof DomainError)
-      return replyWithError(reply, result)
+    if (result instanceof DomainError) return replyWithError(reply, result)
 
     const inviteUrl = `${config.betterAuth.FRONTEND_URL}/invite/${result.token}`
 
@@ -50,14 +50,11 @@ export async function getInviteController(
   reply: FastifyReply
 ) {
   return withSpan('get-invite-controller', async () => {
-    const { token } = getInviteParamsSchemaRequest.parse(
-      request.params
-    )
+    const { token } = getInviteParamsSchemaRequest.parse(request.params)
 
     const result = await getInviteInfo(token)
 
-    if (result instanceof DomainError)
-      return replyWithError(reply, result)
+    if (result instanceof DomainError) return replyWithError(reply, result)
 
     return reply.status(200).send(result)
   })
@@ -68,9 +65,7 @@ export async function acceptInviteController(
   reply: FastifyReply
 ) {
   return withSpan('accept-invite-controller', async () => {
-    const { token } = acceptInviteParamsSchemaRequest.parse(
-      request.params
-    )
+    const { token } = acceptInviteParamsSchemaRequest.parse(request.params)
 
     const result = await acceptInvite(
       token,
@@ -78,8 +73,7 @@ export async function acceptInviteController(
       request.member.email as string
     )
 
-    if (result instanceof DomainError)
-      return replyWithError(reply, result)
+    if (result instanceof DomainError) return replyWithError(reply, result)
 
     return reply.status(200).send({
       workspaceId: result.workspaceId,

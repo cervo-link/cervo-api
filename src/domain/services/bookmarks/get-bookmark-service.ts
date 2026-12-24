@@ -4,7 +4,10 @@ import {
   findBookmarks,
   findBookmarksAcrossWorkspaces,
 } from '@/infra/db/repositories/bookmark-repository'
-import { findByMemberId, findById } from '@/infra/db/repositories/workspaces-repository'
+import {
+  findById,
+  findByMemberId,
+} from '@/infra/db/repositories/workspaces-repository'
 import type { EmbeddingService } from '@/infra/ports/embedding'
 import type { SummarizeService } from '@/infra/ports/summarize'
 import { withSpan } from '@/infra/utils/with-span'
@@ -28,7 +31,10 @@ export async function getBookmarks(
   summarizeService: SummarizeService
 ): Promise<BookmarkWithExplanation[] | DomainError> {
   return withSpan('get-bookmarks-service', async (_span, tracer) => {
-    const embedded = await embeddingService.generateEmbedding(input.text, tracer)
+    const embedded = await embeddingService.generateEmbedding(
+      input.text,
+      tracer
+    )
     if (embedded instanceof DomainError) {
       return embedded
     }
@@ -39,7 +45,11 @@ export async function getBookmarks(
     if (workspace?.isPersonal) {
       const memberWorkspaces = await findByMemberId(input.memberId)
       const workspaceIds = memberWorkspaces.map(w => w.id)
-      bookmarks = await findBookmarksAcrossWorkspaces(workspaceIds, embedded, input.limit)
+      bookmarks = await findBookmarksAcrossWorkspaces(
+        workspaceIds,
+        embedded,
+        input.limit
+      )
     } else {
       bookmarks = await findBookmarks(input.workspaceId, embedded, input.limit)
     }
@@ -49,7 +59,11 @@ export async function getBookmarks(
     }
 
     const summaries = bookmarks.map(b => b.description ?? b.url)
-    const explanations = await summarizeService.explain(input.text, summaries, tracer)
+    const explanations = await summarizeService.explain(
+      input.text,
+      summaries,
+      tracer
+    )
 
     const results: BookmarkWithExplanation[] = bookmarks.map((b, i) => ({
       ...b,

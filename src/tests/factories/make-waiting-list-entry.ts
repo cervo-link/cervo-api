@@ -5,7 +5,9 @@ import { unwrapOrThrow } from './unwrap'
 
 type Overrides = Partial<InsertWaitingListEntry>
 
-export function makeRawWaitingListEntry(overrides: Overrides = {}): InsertWaitingListEntry {
+export function makeRawWaitingListEntry(
+  overrides: Overrides = {}
+): InsertWaitingListEntry {
   return {
     email: faker.internet.email(),
     allowPromoEmails: false,
@@ -14,5 +16,7 @@ export function makeRawWaitingListEntry(overrides: Overrides = {}): InsertWaitin
 }
 
 export async function makeWaitingListEntry(overrides: Overrides = {}) {
-  return unwrapOrThrow(await insertWaitingListEntry(makeRawWaitingListEntry(overrides)))
+  return unwrapOrThrow(
+    await insertWaitingListEntry(makeRawWaitingListEntry(overrides))
+  )
 }

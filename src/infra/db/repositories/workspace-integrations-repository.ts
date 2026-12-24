@@ -1,15 +1,15 @@
 import { and, eq } from 'drizzle-orm'
+import type { Workspace } from '@/domain/entities/workspace'
 import type {
   InsertWorkspaceIntegration,
   WorkspaceIntegration,
 } from '@/domain/entities/workspace-integration'
-import type { Workspace } from '@/domain/entities/workspace'
-import { IntegrationAlreadyExists } from '@/domain/errors/integration-already-exists'
 import type { DomainError } from '@/domain/errors/domain-error'
-import { withSpan } from '@/infra/utils/with-span'
+import { IntegrationAlreadyExists } from '@/domain/errors/integration-already-exists'
 import { db } from '@/infra/db'
 import { schema } from '@/infra/db/schema'
 import { handleInsertError } from '@/infra/db/utils/insert-with-error-handling'
+import { withSpan } from '@/infra/utils/with-span'
 
 export async function insertWorkspaceIntegration(
   params: InsertWorkspaceIntegration

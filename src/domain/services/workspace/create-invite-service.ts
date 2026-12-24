@@ -21,9 +21,7 @@ export async function createInvite(
     if (!workspace) return new DomainError('Workspace not found', 404)
 
     const days = Math.min(Math.max(1, expiresInDays), MAX_EXPIRES_DAYS)
-    const expiresAt = new Date(
-      Date.now() + days * 24 * 60 * 60 * 1000
-    )
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
     const token = crypto.randomBytes(32).toString('hex')
 
     return insertWorkspaceInvite({

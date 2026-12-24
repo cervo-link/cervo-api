@@ -6,7 +6,9 @@ import { makeWorkspace } from '@/tests/factories/make-workspace'
 import { createBookmark } from './create-bookmark-service'
 
 const scrappingService = { scrapping: vi.fn().mockResolvedValue('content') }
-const embeddingService = { generateEmbedding: vi.fn().mockResolvedValue(makeRawEmbedding()) }
+const embeddingService = {
+  generateEmbedding: vi.fn().mockResolvedValue(makeRawEmbedding()),
+}
 const summarizeService = {
   summarize: vi.fn().mockResolvedValue('summary'),
   generateTitle: vi.fn().mockResolvedValue('Title'),
@@ -21,7 +23,11 @@ describe('createBookmark', () => {
     await makeMembership(workspace.id, member.id)
 
     const result = await createBookmark(
-      { workspaceId: workspace.id, memberId: member.id, url: 'https://example.com' },
+      {
+        workspaceId: workspace.id,
+        memberId: member.id,
+        url: 'https://example.com',
+      },
       scrappingService,
       embeddingService,
       summarizeService
@@ -40,13 +46,22 @@ describe('createBookmark', () => {
     await makeMembership(workspace.id, member.id)
 
     const slowScrapping = {
-      scrapping: vi.fn().mockImplementation(
-        () => new Promise(resolve => setTimeout(() => resolve('slow content'), 5000))
-      ),
+      scrapping: vi
+        .fn()
+        .mockImplementation(
+          () =>
+            new Promise(resolve =>
+              setTimeout(() => resolve('slow content'), 5000)
+            )
+        ),
     }
 
     const result = await createBookmark(
-      { workspaceId: workspace.id, memberId: member.id, url: 'https://example.com/slow' },
+      {
+        workspaceId: workspace.id,
+        memberId: member.id,
+        url: 'https://example.com/slow',
+      },
       slowScrapping,
       embeddingService,
       summarizeService
