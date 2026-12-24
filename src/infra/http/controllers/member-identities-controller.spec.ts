@@ -3,9 +3,11 @@ import { faker } from '@faker-js/faker'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 import type { Member } from '@/domain/entities/member'
+import { findById as findMemberById } from '@/infra/db/repositories/members-repository'
 import app from '@/infra/http/app'
-import { makeMember } from '@/tests/factories/make-member'
+import { makeMember, makeShadowMember } from '@/tests/factories/make-member'
 import { makeMemberPlatformIdentity } from '@/tests/factories/make-member-platform-identity'
+import { makeProviderAccount } from '@/tests/factories/make-provider-account'
 
 const API_KEY = 'test-api-key-for-testing'
 
@@ -79,15 +81,14 @@ describe('createMemberIdentityController', () => {
 
 describe('POST /members/me/identities', () => {
   it('should link a new identity to the authenticated member', async () => {
-    currentMember = await makeMember()
+    const providerUserId = `me-new-${randomUUID()}`
+    const userId = await makeProviderAccount('discord', providerUserId)
+    currentMember = await makeMember({ userId })
 
     const response = await app.inject({
       method: 'POST',
       url: '/api/v1/members/me/identities',
-      payload: {
-        provider: 'discord',
-        providerUserId: `me-new-${randomUUID()}`,
-      },
+      payload: { provider: 'discord', providerUserId },
     })
 
     expect(response.statusCode).toBe(201)
@@ -97,9 +98,10 @@ describe('POST /members/me/identities', () => {
   })
 
   it('should return 409 when identity is already linked to this member', async () => {
-    const member = await makeMember()
-    currentMember = member
     const providerUserId = `me-dup-${randomUUID()}`
+    const userId = await makeProviderAccount('discord', providerUserId)
+    const member = await makeMember({ userId })
+    currentMember = member
     await makeMemberPlatformIdentity({
       memberId: member.id,
       provider: 'discord',
@@ -119,9 +121,10 @@ describe('POST /members/me/identities', () => {
   })
 
   it('should return 422 when identity is linked to a different real member', async () => {
-    const real = await makeMember()
-    const other = await makeMember({ userId: faker.string.uuid() })
     const providerUserId = `me-other-real-${randomUUID()}`
+    const userId = await makeProviderAccount('discord', providerUserId)
+    const real = await makeMember({ userId })
+    const other = await makeMember({ userId: faker.string.uuid() })
     await makeMemberPlatformIdentity({
       memberId: other.id,
       provider: 'discord',
@@ -141,14 +144,33 @@ describe('POST /members/me/identities', () => {
     })
   })
 
-  it('should merge shadow member and return 201 when identity belongs to a shadow', async () => {
-    const real = await makeMember()
-    const shadow = await makeMember({
-      email: null,
-      username: null,
-      userId: null,
+  it('should refuse an identity the session user never signed in with', async () => {
+    const shadow = await makeShadowMember()
+    const providerUserId = `me-unproven-${randomUUID()}`
+    await makeMemberPlatformIdentity({
+      memberId: shadow.id,
+      provider: 'discord',
+      providerUserId,
     })
+    const otherAccount = `me-own-${randomUUID()}`
+    const userId = await makeProviderAccount('discord', otherAccount)
+    currentMember = await makeMember({ userId })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/members/me/identities',
+      payload: { provider: 'discord', providerUserId },
+    })
+
+    expect(response.statusCode).toBe(403)
+    expect(await findMemberById(shadow.id)).not.toBeNull()
+  })
+
+  it('should merge shadow member and return 201 when identity belongs to a shadow', async () => {
     const providerUserId = `me-shadow-${randomUUID()}`
+    const userId = await makeProviderAccount('discord', providerUserId)
+    const real = await makeMember({ userId })
+    const shadow = await makeShadowMember()
     await makeMemberPlatformIdentity({
       memberId: shadow.id,
       provider: 'discord',

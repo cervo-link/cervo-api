@@ -2,10 +2,16 @@ import { faker } from '@faker-js/faker'
 import { describe, expect, it } from 'vitest'
 import { MemberNotFound } from '@/domain/errors/member-not-found'
 import { NotAShadowMember } from '@/domain/errors/not-a-shadow-member'
+import { findBookmarkById } from '@/infra/db/repositories/bookmark-repository'
 import { findIdentitiesByMemberId } from '@/infra/db/repositories/member-platform-identities-repository'
 import { findById } from '@/infra/db/repositories/members-repository'
+import {
+  findMembershipRole,
+  listWorkspaceMembers,
+} from '@/infra/db/repositories/membership-repository'
+import { findById as findWorkspaceById } from '@/infra/db/repositories/workspaces-repository'
 import { makeBookmark } from '@/tests/factories/make-bookmark'
-import { makeMember } from '@/tests/factories/make-member'
+import { makeMember, makeShadowMember } from '@/tests/factories/make-member'
 import { makeMemberPlatformIdentity } from '@/tests/factories/make-member-platform-identity'
 import { makeMembership } from '@/tests/factories/make-membership'
 import { makeWorkspace } from '@/tests/factories/make-workspace'
@@ -21,12 +27,33 @@ describe('mergeMembers', () => {
     })
     const workspace = await makeWorkspace({ ownerId: real.id })
 
-    await makeBookmark({ workspaceId: workspace.id, memberId: shadow.id })
-    await makeBookmark({ workspaceId: workspace.id, memberId: shadow.id })
+    const first = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: shadow.id,
+    })
+    const second = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: shadow.id,
+    })
 
     const result = await mergeMembers(shadow.id, real.id)
 
     expect(result).toBeNull()
+    expect((await findBookmarkById(first.id))?.memberId).toBe(real.id)
+    expect((await findBookmarkById(second.id))?.memberId).toBe(real.id)
+  })
+
+  it('should hand the workspaces of the shadow member over to the real member', async () => {
+    const real = await makeMember()
+    const shadow = await makeShadowMember()
+    const workspace = await makeWorkspace({ ownerId: shadow.id })
+    await makeMembership(workspace.id, shadow.id, 'owner')
+
+    const result = await mergeMembers(shadow.id, real.id)
+
+    expect(result).toBeNull()
+    expect((await findWorkspaceById(workspace.id))?.ownerId).toBe(real.id)
+    expect(await findMembershipRole(workspace.id, real.id)).toBe('owner')
   })
 
   it('should migrate memberships from shadow to real member', async () => {
@@ -43,6 +70,8 @@ describe('mergeMembers', () => {
     const result = await mergeMembers(shadow.id, real.id)
 
     expect(result).toBeNull()
+    expect(await findMembershipRole(workspace.id, real.id)).toBe('viewer')
+    expect(await findMembershipRole(workspace.id, shadow.id)).toBeNull()
   })
 
   it('should skip memberships where real member is already a member', async () => {
@@ -54,12 +83,14 @@ describe('mergeMembers', () => {
     })
     const workspace = await makeWorkspace({ ownerId: real.id })
 
-    await makeMembership(workspace.id, real.id)
+    await makeMembership(workspace.id, real.id, 'editor')
     await makeMembership(workspace.id, shadow.id)
 
     const result = await mergeMembers(shadow.id, real.id)
 
     expect(result).toBeNull()
+    expect(await findMembershipRole(workspace.id, real.id)).toBe('editor')
+    expect(await listWorkspaceMembers(workspace.id)).toHaveLength(1)
   })
 
   it('should delete shadow member and its identities after merge', async () => {

@@ -38,6 +38,13 @@ export async function mergeMembersInTransaction(
     .set({ memberId: realMemberId })
     .where(eq(schema.memberships.memberId, shadowMemberId))
 
+  // Workspaces the shadow member owns (created through the bot) now belong
+  // to the real member. owner_id has no foreign key, so it would dangle.
+  await tx
+    .update(schema.workspaces)
+    .set({ ownerId: realMemberId, updatedAt: new Date() })
+    .where(eq(schema.workspaces.ownerId, shadowMemberId))
+
   // Transfer bookmarks to real member
   await tx
     .update(schema.bookmarks)

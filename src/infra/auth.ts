@@ -37,6 +37,9 @@ export const auth = betterAuth({
   },
   account: {
     skipStateCookieCheck: true,
+    // A signed-in user may connect a provider account registered under
+    // another email (for example Discord). The provider's sign-in proves it.
+    accountLinking: { allowDifferentEmails: true },
   },
   socialProviders: {
     ...(ba.GOOGLE_CLIENT_ID &&

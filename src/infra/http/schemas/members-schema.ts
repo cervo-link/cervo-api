@@ -111,6 +111,9 @@ export const linkMemberIdentityResponseSchema = {
   201: z
     .object({ identity: identityResponseSchema })
     .describe('Identity linked'),
+  403: z
+    .object({ message: z.string() })
+    .describe('The session user has not signed in with this provider account'),
   409: z
     .object({ message: z.string() })
     .describe('Identity already linked to this account'),
