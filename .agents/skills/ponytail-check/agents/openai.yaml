@@ -1,0 +1,3 @@
+interface:
+  display_name: "Ponytail Check"
+  short_description: "Check whole files and flows before and after refactoring"
