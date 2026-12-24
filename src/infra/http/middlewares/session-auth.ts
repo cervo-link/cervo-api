@@ -20,22 +20,11 @@ export async function sessionAuth(
     })
   }
 
-  let session: Awaited<ReturnType<typeof auth.api.getSession>>
-  try {
-    session = await auth.api.getSession({
-      headers: fromNodeHeaders(request.headers),
-    })
-  } catch {
-    logger.warn(
-      { method: request.method, url: request.url },
-      '[sessionAuth] getSession threw'
-    )
-    return reply.code(401).send({
-      error: 'Unauthorized',
-      message: 'Valid session is required.',
-      statusCode: 401,
-    })
-  }
+  // A failure here (the database is down) is not "signed out": it reaches
+  // the error handler, which logs it and answers 500, so the client retries.
+  const session = await auth.api.getSession({
+    headers: fromNodeHeaders(request.headers),
+  })
 
   if (!session) {
     return reply.code(401).send({

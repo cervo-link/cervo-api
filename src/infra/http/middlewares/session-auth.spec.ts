@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { config } from '@/config'
+import { auth } from '@/infra/auth'
 import app from '@/infra/http/app'
 
 const [trustedOrigin] = config.betterAuth.TRUSTED_ORIGINS
@@ -35,6 +36,20 @@ describe('sessionAuth', () => {
 
     expect(response.statusCode).toBe(401)
     expect(JSON.parse(response.body).message).toEqual(expect.any(String))
+  })
+
+  it('answers 500, not "signed out", when the session cannot be checked', async () => {
+    vi.spyOn(auth.api, 'getSession').mockRejectedValueOnce(
+      new Error('connection refused')
+    )
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/members/me',
+    })
+
+    expect(response.statusCode).toBe(500)
+    expect(response.body).not.toContain('connection refused')
   })
 
   it('authenticates the member behind a sign-up cookie', async () => {
