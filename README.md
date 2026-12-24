@@ -134,15 +134,19 @@ bun run test:watch       # Watch mode
 bun run test:coverage    # Coverage report
 
 # Code quality
+bun run check            # Biome: format, import order and lint, with fixes
+bun run check:ci         # the same without writing (what CI runs)
 bun run typecheck        # tsc --noEmit
-bun run lint             # Biome lint check
-bun run lint:fix         # Biome lint auto-fix
+bun run db:check         # migrations and snapshots are consistent
+bun run openapi:check    # spec.json matches the routes
 ```
 
 Run a single test file:
 ```bash
-bun --env-file=.env.test run vitest src/domain/services/bookmarks/get-bookmark-service.spec.ts
+bun --env-file=.env.test run vitest run src/domain/services/bookmarks/get-bookmark-service.spec.ts
 ```
+
+Agent and contributor rules are in [AGENTS.md](AGENTS.md).
 
 ---
 
@@ -153,12 +157,17 @@ Copy `.env.example` to `.env` and fill in the values. Bun auto-loads `.env` at s
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `DATABASE_URL` | Yes | — | PostgreSQL connection string |
-| `API_KEY` | Yes | — | API key for all authenticated routes |
-| `PORT` | No | `8090` | HTTP server port |
-| `NODE_ENV` | No | `dev` | `dev`, `production`, or `test` |
+| `API_KEY` | Yes | — | Shared key of `/integrations/v1` (bot and extensions) |
+| `PORT` | No | `8080` | HTTP server port |
+| `NODE_ENV` | No | `test` | `dev`, `production`, or `test` |
+| `LOG_LEVEL` | No | `info` | Fastify log level (`silent` in tests) |
+| `TRUST_PROXY` | No | `false` | `true` only behind a proxy that overwrites `X-Forwarded-For` |
 | `BETTER_AUTH_SECRET` | Yes | — | Secret for Better Auth session signing |
-| `BETTER_AUTH_URL` | No | `http://localhost:8090` | Backend URL for Better Auth |
-| `FRONTEND_URL` | No | `http://localhost:3000` | Frontend URL (trusted origin for CORS) |
+| `BETTER_AUTH_URL` | No | `http://localhost:8080` | Backend URL for Better Auth |
+| `FRONTEND_URL` | No | `http://localhost:3000` | Web app URL: invite links, and the browser origin allowed by CORS and Better Auth |
+| `TRUSTED_ORIGINS` | No | — | Extra browser origins allowed to use the session cookie, comma separated |
+| `DISCORD_CLIENT_ID` | No | — | Discord OAuth client ID |
+| `DISCORD_CLIENT_SECRET` | No | — | Discord OAuth client secret |
 | `GOOGLE_CLIENT_ID` | No | — | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | No | — | Google OAuth client secret |
 | `GITHUB_CLIENT_ID` | No | — | GitHub OAuth client ID |
@@ -183,13 +192,14 @@ openssl rand -hex 32
 
 ## API Reference
 
-All routes except `/health` and `/api/auth/*` require an API key:
+`/api/v1/*` uses the Better Auth session cookie. `/integrations/v1/*` requires the API key in a header:
 
 ```
 Authorization: Bearer <api-key>
 X-API-Key: <api-key>
-?api_key=<api-key>
 ```
+
+The key is not accepted in the query string, where it would end up in logs.
 
 Interactive docs available at `/swagger` (development only).
 
@@ -430,7 +440,6 @@ API key auth is used for machine-to-machine calls (bot integrations):
 ```
 Authorization: Bearer <api-key>
 X-API-Key: <api-key>
-?api_key=<api-key>
 ```
 
 ---
@@ -460,7 +469,7 @@ const bookmark = await makeBookmark({ workspaceId: workspace.id, memberId: membe
 
 ### OpenAI for AI features
 
-All AI features use OpenAI: `gpt-4o-mini` for summarization/title/tags/explain and `text-embedding-3-small` for 1536-dimension embeddings. Local Ollama adapters (Gemma) remain available and can be switched via `EMBEDDING_PROVIDER` and `SUMMARIZE_PROVIDER` env vars.
+All AI features use OpenAI: `gpt-4o-mini` for summarization/title/tags/explain and `text-embedding-3-small` for 1536-dimension embeddings. Local Ollama adapters (Gemma) remain available and can be switched via `EMBEDDING_PROVIDER` and `SUMMARIZE_PROVIDER` env vars; EmbeddingGemma vectors (768 values) are zero-padded to fit the 1536-dimension column.
 
 ### Relevance threshold on vector search
 
