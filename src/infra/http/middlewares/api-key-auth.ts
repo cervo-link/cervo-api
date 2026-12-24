@@ -30,7 +30,9 @@ function extractApiKey(request: FastifyRequest): string | null {
 
   const apiKeyHeader = request.headers['x-api-key']
   if (apiKeyHeader) {
-    return Array.isArray(apiKeyHeader) ? apiKeyHeader[0] : apiKeyHeader
+    return (
+      (Array.isArray(apiKeyHeader) ? apiKeyHeader[0] : apiKeyHeader) ?? null
+    )
   }
 
   const query = request.query as Record<string, unknown>

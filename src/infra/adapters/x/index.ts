@@ -47,7 +47,7 @@ export async function scrapeXPost(
 
 function extractTextFromOEmbedHtml(html: string): string {
   const pMatch = html.match(/<p[^>]*>([\s\S]*?)<\/p>/)
-  if (!pMatch) return ''
+  if (!pMatch?.[1]) return ''
 
   return pMatch[1]
     .replace(/<[^>]+>/g, '')

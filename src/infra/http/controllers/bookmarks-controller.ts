@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { config } from '@/config'
+import type { Bookmark } from '@/domain/entities/bookmark'
 import { DomainError } from '@/domain/errors/domain-error'
 import { MemberNotFound } from '@/domain/errors/member-not-found'
 import { WorkspaceNotFound } from '@/domain/errors/workspace-not-found'
@@ -14,10 +15,12 @@ import {
 import { findById as findMemberById } from '@/infra/db/repositories/members-repository'
 import { findMembershipRole } from '@/infra/db/repositories/membership-repository'
 import { findById as findWorkspaceById } from '@/infra/db/repositories/workspaces-repository'
+import type { MembershipRole } from '@/infra/db/schema'
 import { createEmbeddingProvider } from '@/infra/factories/embedding-service-factory'
 import { createScrappingService } from '@/infra/factories/scrapping-service-factory'
 import { createSummarizeService } from '@/infra/factories/summarize-service-factory'
 import { replyWithError } from '@/infra/http/utils/reply-with'
+import { sessionMember } from '@/infra/http/utils/session-member'
 import { logger } from '@/infra/logger'
 import { withSpan } from '@/infra/utils/with-span'
 import { defineAbilitiesFor } from '@/lib/abilities'
@@ -30,13 +33,34 @@ import {
   retryBookmarkParamsSchema,
 } from '../schemas/bookmarks-schema'
 
+// Session callers act as themselves. Only API-key callers name the member
+// they act for, because the shared key carries no identity.
+function actingMemberId(request: FastifyRequest, claimedMemberId: string) {
+  return request.member?.id ?? claimedMemberId
+}
+
+// A bookmark outside the caller's workspaces is reported as missing.
+async function findBookmarkForMember(
+  id: string,
+  memberId: string
+): Promise<{ bookmark: Bookmark; role: MembershipRole } | null> {
+  const bookmark = await findBookmarkById(id)
+  if (!bookmark) return null
+
+  const role = await findMembershipRole(bookmark.workspaceId, memberId)
+  if (!role) return null
+
+  return { bookmark, role }
+}
+
 export async function createBookmarkController(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
   return withSpan('create-bookmark', async () => {
-    const { workspaceId, memberId, url, source } =
-      createBookmarkBodySchemaRequest.parse(request.body)
+    const body = createBookmarkBodySchemaRequest.parse(request.body)
+    const { workspaceId, url, source } = body
+    const memberId = actingMemberId(request, body.memberId)
 
     const workspace = await findWorkspaceById(workspaceId)
     if (!workspace) {
@@ -54,9 +78,7 @@ export async function createBookmarkController(
     if (membership instanceof DomainError)
       return replyWithError(reply, membership)
 
-    // Enforce editor role for the acting member (applies to both session and API key auth)
-    const role = await findMembershipRole(workspaceId, memberId)
-    if (defineAbilitiesFor(role).cannot('manage', 'Link')) {
+    if (defineAbilitiesFor(membership.role).cannot('manage', 'Link')) {
       return reply
         .status(403)
         .send({ message: 'Requires ability to manage Link' })
@@ -102,8 +124,9 @@ export async function getBookmarksController(
   reply: FastifyReply
 ) {
   return withSpan('get-bookmarks', async () => {
-    const { workspaceId, memberId, text, limit } =
-      getBookmarksQuerySchemaRequest.parse(request.query)
+    const query = getBookmarksQuerySchemaRequest.parse(request.query)
+    const { workspaceId, text, limit } = query
+    const memberId = actingMemberId(request, query.memberId)
 
     const workspace = await findWorkspaceById(workspaceId)
     if (!workspace) {
@@ -115,6 +138,13 @@ export async function getBookmarksController(
     const member = await findMemberById(memberId)
     if (!member) {
       return reply.status(404).send({ message: new MemberNotFound().message })
+    }
+
+    const role = await findMembershipRole(workspaceId, memberId)
+    if (defineAbilitiesFor(role).cannot('read', 'Link')) {
+      return reply
+        .status(403)
+        .send({ message: 'Requires ability to read Link' })
     }
 
     const embeddingAdapter = createEmbeddingProvider(
@@ -149,6 +179,16 @@ export async function retryBookmarkController(
 ) {
   return withSpan('retry-bookmark', async () => {
     const { id } = retryBookmarkParamsSchema.parse(request.params)
+
+    const found = await findBookmarkForMember(id, sessionMember(request).id)
+    if (!found) {
+      return reply.status(404).send({ message: 'Bookmark not found' })
+    }
+    if (defineAbilitiesFor(found.role).cannot('manage', 'Link')) {
+      return reply
+        .status(403)
+        .send({ message: 'Requires ability to manage Link' })
+    }
 
     const scrappingAdapter = createScrappingService(
       config.firecrawl.SCRAPPING_PROVIDER
@@ -188,16 +228,11 @@ export async function deleteBookmarkController(
   return withSpan('delete-bookmark', async () => {
     const { id } = deleteBookmarkParamsSchema.parse(request.params)
 
-    const bookmark = await findBookmarkById(id)
-    if (!bookmark) {
+    const found = await findBookmarkForMember(id, sessionMember(request).id)
+    if (!found) {
       return reply.status(404).send({ message: 'Bookmark not found' })
     }
-
-    const role = await findMembershipRole(
-      bookmark.workspaceId,
-      request.member.id
-    )
-    if (defineAbilitiesFor(role).cannot('manage', 'Link')) {
+    if (defineAbilitiesFor(found.role).cannot('manage', 'Link')) {
       return reply
         .status(403)
         .send({ message: 'Requires ability to manage Link' })
@@ -216,11 +251,11 @@ export async function getBookmarkByIdController(
   return withSpan('get-bookmark-by-id', async () => {
     const { id } = getBookmarkByIdParamsSchema.parse(request.params)
 
-    const bookmark = await findBookmarkById(id)
-    if (!bookmark) {
+    const found = await findBookmarkForMember(id, sessionMember(request).id)
+    if (!found) {
       return reply.status(404).send({ message: 'Bookmark not found' })
     }
 
-    return reply.status(200).send(bookmarkSchema.parse(bookmark))
+    return reply.status(200).send(bookmarkSchema.parse(found.bookmark))
   })
 }

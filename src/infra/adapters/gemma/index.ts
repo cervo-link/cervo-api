@@ -78,7 +78,7 @@ export async function generateTitle(
   }
 
   const data = (await response.body.json()) as { response: string }
-  const title = data.response.split('\n')[0].trim()
+  const title = data.response.split('\n')[0]?.trim()
 
   return title || new FailedToSummarize('Empty title response')
 }

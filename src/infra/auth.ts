@@ -87,17 +87,11 @@ export const auth = betterAuth({
             return
           }
 
-          const username = user.email
-            .split('@')[0]
-            .toLowerCase()
-            .replace(/[^a-z0-9_]/g, '_')
-
-          logger.info({ username }, '[auth:hook] creating new member')
+          logger.info('[auth:hook] creating new member')
 
           const result = await createMemberFromOAuth({
             userId: user.id,
             name: user.name,
-            username,
             email: user.email,
           })
 

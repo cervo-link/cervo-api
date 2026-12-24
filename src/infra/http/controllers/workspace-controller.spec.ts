@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { FastifyRequest } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 import type { Member } from '@/domain/entities/member'
+import { findMembershipRole } from '@/infra/db/repositories/membership-repository'
 import app from '@/infra/http/app'
 import { makeMember } from '@/tests/factories/make-member'
 import { makeMembership } from '@/tests/factories/make-membership'
@@ -103,10 +104,32 @@ describe('WorkspaceController', () => {
     })
   })
 
+  describe('POST /api/v1/workspaces/create', () => {
+    it('should create the workspace for the session member, whatever ownerId the client sends', async () => {
+      const other = await makeMember()
+      currentMember = await makeMember()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/workspaces/create',
+        payload: { name: 'Mine', ownerId: other.id },
+      })
+
+      expect(response.statusCode).toBe(201)
+      const { workspace } = JSON.parse(response.body)
+      expect(workspace.ownerId).toBe(currentMember.id)
+      expect(await findMembershipRole(workspace.id, currentMember.id)).toBe(
+        'owner'
+      )
+      expect(await findMembershipRole(workspace.id, other.id)).toBeNull()
+    })
+  })
+
   describe('GET /api/v1/workspaces', () => {
     it('should be able to get a workspace by id', async () => {
       const workspace = await makeWorkspace()
       currentMember = await makeMember()
+      await makeMembership(workspace.id, currentMember.id)
 
       const response = await app.inject({
         method: 'GET',
@@ -126,6 +149,18 @@ describe('WorkspaceController', () => {
           active: true,
         },
       })
+    })
+
+    it('should hide a private workspace from a member outside it', async () => {
+      const workspace = await makeWorkspace()
+      currentMember = await makeMember()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/workspaces?id=${workspace.id}`,
+      })
+
+      expect(response.statusCode).toBe(404)
     })
 
     it('should return 404 when workspace is not found', async () => {
@@ -511,6 +546,24 @@ describe('WorkspaceController', () => {
         })
 
         expect(response.statusCode).toBe(403)
+      })
+
+      it('a co-owner cannot change the role of the workspace owner', async () => {
+        const owner = await makeMember()
+        const coOwner = await makeMember()
+        const workspace = await makeWorkspace({ ownerId: owner.id })
+        await makeMembership(workspace.id, owner.id, 'owner')
+        await makeMembership(workspace.id, coOwner.id, 'owner')
+        currentMember = coOwner
+
+        const response = await app.inject({
+          method: 'PATCH',
+          url: `/api/v1/workspaces/${workspace.id}/members/${owner.id}`,
+          payload: { role: 'viewer' },
+        })
+
+        expect(response.statusCode).toBe(403)
+        expect(await findMembershipRole(workspace.id, owner.id)).toBe('owner')
       })
 
       it('editor cannot change member roles', async () => {

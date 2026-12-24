@@ -24,7 +24,7 @@ export async function insertBookmark(
         .values(params)
         .returning()
 
-      return result
+      return result ?? new FailedToCreateBookmark()
     } catch (error) {
       const pgError = getPgError(error)
       return new FailedToCreateBookmark(pgError?.message)

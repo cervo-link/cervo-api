@@ -1,7 +1,7 @@
 import { eq, getTableColumns } from 'drizzle-orm'
 import type { InsertWorkspace, Workspace } from '@/domain/entities/workspace'
 import { CannotCreateWorkspaceAlreadyExists } from '@/domain/errors/cannot-create-workspace-already-exists'
-import { DomainError } from '@/domain/errors/domain-error'
+import type { DomainError } from '@/domain/errors/domain-error'
 import { db } from '@/infra/db'
 import type { MembershipRole } from '@/infra/db/schema'
 import { schema } from '@/infra/db/schema'
@@ -11,17 +11,41 @@ import { withSpan } from '@/infra/utils/with-span'
 export async function insertWorkspace(
   workspace: InsertWorkspace
 ): Promise<Workspace | DomainError> {
-  return withSpan('insert-workspace', async () => {
-    const result = await handleInsertError(
+  return withSpan('insert-workspace', () =>
+    handleInsertError(
       () => db.insert(schema.workspaces).values(workspace).returning(),
       CannotCreateWorkspaceAlreadyExists,
       'Failed to insert workspace'
     )
+  )
+}
 
-    if (result instanceof DomainError) return result
-    if (!result) return new DomainError('Workspace not created', 500)
-    return result
-  })
+// A workspace without its owner membership cannot be opened by anyone, so
+// both rows are written in one transaction.
+export async function insertWorkspaceWithOwner(
+  workspace: InsertWorkspace,
+  ownerId: string
+): Promise<Workspace | DomainError> {
+  return withSpan('insert-workspace-with-owner', () =>
+    handleInsertError(
+      () =>
+        db.transaction(async tx => {
+          const created = await tx
+            .insert(schema.workspaces)
+            .values({ ...workspace, ownerId })
+            .returning()
+          const workspaceId = created[0]?.id
+          if (!workspaceId) return []
+
+          await tx
+            .insert(schema.memberships)
+            .values({ memberId: ownerId, workspaceId, role: 'owner' })
+          return created
+        }),
+      CannotCreateWorkspaceAlreadyExists,
+      'Failed to insert workspace'
+    )
+  )
 }
 
 export async function findById(id: string): Promise<Workspace | null> {
@@ -30,7 +54,7 @@ export async function findById(id: string): Promise<Workspace | null> {
       .select()
       .from(schema.workspaces)
       .where(eq(schema.workspaces.id, id))
-    return result
+    return result ?? null
   })
 }
 
@@ -78,20 +102,24 @@ export async function updateWorkspaceById(
   })
 }
 
+// Every table that references the workspace is cleared in one transaction, so
+// a failure leaves the workspace intact instead of half deleted.
 export async function deleteWorkspaceById(id: string): Promise<void> {
-  return withSpan('delete-workspace-by-id', async () => {
-    await db
-      .delete(schema.memberships)
-      .where(eq(schema.memberships.workspaceId, id))
-
-    await db
-      .delete(schema.workspaceIntegrations)
-      .where(eq(schema.workspaceIntegrations.workspaceId, id))
-
-    await db
-      .delete(schema.bookmarks)
-      .where(eq(schema.bookmarks.workspaceId, id))
-
-    await db.delete(schema.workspaces).where(eq(schema.workspaces.id, id))
-  })
+  return withSpan('delete-workspace-by-id', () =>
+    db.transaction(async tx => {
+      await tx
+        .delete(schema.workspaceInvites)
+        .where(eq(schema.workspaceInvites.workspaceId, id))
+      await tx
+        .delete(schema.memberships)
+        .where(eq(schema.memberships.workspaceId, id))
+      await tx
+        .delete(schema.workspaceIntegrations)
+        .where(eq(schema.workspaceIntegrations.workspaceId, id))
+      await tx
+        .delete(schema.bookmarks)
+        .where(eq(schema.bookmarks.workspaceId, id))
+      await tx.delete(schema.workspaces).where(eq(schema.workspaces.id, id))
+    })
+  )
 }

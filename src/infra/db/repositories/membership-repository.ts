@@ -33,7 +33,7 @@ export async function findMembership(
           eq(memberships.memberId, memberId)
         )
       )
-    return result
+    return result ?? null
   })
 }
 

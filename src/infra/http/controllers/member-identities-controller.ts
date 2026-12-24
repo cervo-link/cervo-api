@@ -5,6 +5,7 @@ import { findMemberByPlatform } from '@/domain/services/members/find-member-by-p
 import { linkMemberIdentity } from '@/domain/services/members/link-member-identity-service'
 import { findIdentitiesByMemberId } from '@/infra/db/repositories/member-platform-identities-repository'
 import { replyWithError } from '@/infra/http/utils/reply-with'
+import { sessionMember } from '@/infra/http/utils/session-member'
 import { logger } from '@/infra/logger'
 import { withSpan } from '@/infra/utils/with-span'
 import {
@@ -46,21 +47,25 @@ export async function linkMemberIdentityController(
     )
 
     const result = await linkMemberIdentity({
-      realMemberId: request.member.id,
+      realMemberId: sessionMember(request).id,
       provider,
       providerUserId,
     })
 
     if (result instanceof DomainError) {
       logger.warn(
-        { memberId: request.member.id, provider, error: result.message },
+        {
+          memberId: sessionMember(request).id,
+          provider,
+          error: result.message,
+        },
         'member identity link failed'
       )
       return replyWithError(reply, result)
     }
 
     logger.info(
-      { memberId: request.member.id, provider, identityId: result.id },
+      { memberId: sessionMember(request).id, provider, identityId: result.id },
       'member identity linked'
     )
     return reply.status(201).send({ identity: result })
@@ -71,7 +76,7 @@ export async function getMemberIdentitiesController(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
-  const identities = await findIdentitiesByMemberId(request.member.id)
+  const identities = await findIdentitiesByMemberId(sessionMember(request).id)
   return reply.status(200).send({ identities })
 }
 

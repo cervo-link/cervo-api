@@ -4,6 +4,7 @@ const API_KEY = 'test-api-key-for-testing'
 
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { Member } from '@/domain/entities/member'
+import { findBookmarkById } from '@/infra/db/repositories/bookmark-repository'
 import app from '@/infra/http/app'
 import { makeBookmark } from '@/tests/factories/make-bookmark'
 import { makeRawEmbedding } from '@/tests/factories/make-embedding'
@@ -315,7 +316,7 @@ describe('retryBookmarkController', () => {
   it('should trigger retry for a failed bookmark', async () => {
     const member = await makeMember()
     const workspace = await makeWorkspace()
-    await makeMembership(workspace.id, member.id)
+    await makeMembership(workspace.id, member.id, 'editor')
     const bookmark = await makeBookmark({
       workspaceId: workspace.id,
       memberId: member.id,
@@ -335,7 +336,7 @@ describe('retryBookmarkController', () => {
   it('should return 409 when bookmark is not in failed state', async () => {
     const member = await makeMember()
     const workspace = await makeWorkspace()
-    await makeMembership(workspace.id, member.id)
+    await makeMembership(workspace.id, member.id, 'editor')
     const bookmark = await makeBookmark({
       workspaceId: workspace.id,
       memberId: member.id,
@@ -605,5 +606,139 @@ describe('Bookmark role-based access control', () => {
 
       expect(response.statusCode).toBe(200)
     })
+  })
+})
+
+describe('Bookmark workspace isolation', () => {
+  beforeEach(() => {
+    currentMember = undefined
+    vi.clearAllMocks()
+    getBookmarksEmbedding = makeRawEmbedding()
+    mockEmbeddingService.generateEmbedding.mockResolvedValue(
+      getBookmarksEmbedding
+    )
+    mockSummarizeService.explain.mockResolvedValue(['Because it matches'])
+  })
+
+  async function makeWorkspaceWithBookmark(
+    status: 'ready' | 'failed' = 'ready'
+  ) {
+    const owner = await makeMember()
+    const workspace = await makeWorkspace({ ownerId: owner.id })
+    await makeMembership(workspace.id, owner.id, 'owner')
+    const bookmark = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: owner.id,
+      embedding: getBookmarksEmbedding,
+      status,
+    })
+    return { owner, workspace, bookmark }
+  }
+
+  it('does not let a session search a workspace it does not belong to', async () => {
+    const { owner, workspace } = await makeWorkspaceWithBookmark()
+    currentMember = await makeMember()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/bookmarks',
+      query: { workspaceId: workspace.id, memberId: owner.id, text: 'test' },
+    })
+
+    expect(response.statusCode).toBe(403)
+    expect(mockEmbeddingService.generateEmbedding).not.toHaveBeenCalled()
+  })
+
+  it('searches as the session member, whatever member id the client sends', async () => {
+    const { owner } = await makeWorkspaceWithBookmark()
+    const outsider = await makeMember()
+    const personal = await makeWorkspace({
+      ownerId: outsider.id,
+      isPersonal: true,
+    })
+    await makeMembership(personal.id, outsider.id, 'owner')
+    currentMember = outsider
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/bookmarks',
+      query: { workspaceId: personal.id, memberId: owner.id, text: 'test' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(JSON.parse(response.body)).toEqual([])
+  })
+
+  it('does not let an API key search on behalf of a member outside the workspace', async () => {
+    const { workspace } = await makeWorkspaceWithBookmark()
+    const outsider = await makeMember()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/integrations/v1/bookmarks',
+      headers: { authorization: `Bearer ${API_KEY}` },
+      query: { workspaceId: workspace.id, memberId: outsider.id, text: 'test' },
+    })
+
+    expect(response.statusCode).toBe(403)
+  })
+
+  it('hides a bookmark from a session outside its workspace', async () => {
+    const { bookmark } = await makeWorkspaceWithBookmark()
+    currentMember = await makeMember()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/bookmarks/${bookmark.id}`,
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
+
+  it('does not let a session outside the workspace retry a bookmark', async () => {
+    const { bookmark } = await makeWorkspaceWithBookmark('failed')
+    currentMember = await makeMember()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/bookmarks/${bookmark.id}/retry`,
+    })
+
+    expect(response.statusCode).toBe(404)
+    expect((await findBookmarkById(bookmark.id))?.status).toBe('failed')
+  })
+
+  it('does not let a viewer retry a bookmark', async () => {
+    const { workspace, bookmark } = await makeWorkspaceWithBookmark('failed')
+    const viewer = await makeMember()
+    await makeMembership(workspace.id, viewer.id, 'viewer')
+    currentMember = viewer
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/bookmarks/${bookmark.id}/retry`,
+    })
+
+    expect(response.statusCode).toBe(403)
+    expect((await findBookmarkById(bookmark.id))?.status).toBe('failed')
+  })
+
+  it('does not let a session save a link as another member', async () => {
+    const { owner, workspace } = await makeWorkspaceWithBookmark()
+    const viewer = await makeMember()
+    await makeMembership(workspace.id, viewer.id, 'viewer')
+    currentMember = viewer
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/bookmarks',
+      payload: {
+        workspaceId: workspace.id,
+        memberId: owner.id,
+        url: 'https://example.com/spoofed',
+      },
+    })
+
+    expect(response.statusCode).toBe(403)
   })
 })

@@ -15,6 +15,7 @@ export async function insertWorkspaceInvite(
       .insert(workspaceInvites)
       .values(invite)
       .returning()
+    if (!result) throw new Error('Workspace invite was not created')
     return result
   })
 }

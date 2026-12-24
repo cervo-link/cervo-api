@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { DomainError } from '@/domain/errors/domain-error'
+import { WorkspaceNotFound } from '@/domain/errors/workspace-not-found'
 import { createWorkspace } from '@/domain/services/workspace/create-workspace-service'
 import { deleteWorkspace } from '@/domain/services/workspace/delete-workspace-service'
 import { getWorkspace } from '@/domain/services/workspace/get-workspace-service'
@@ -7,6 +8,7 @@ import { inviteMemberByEmail } from '@/domain/services/workspace/invite-member-s
 import { updateWorkspace } from '@/domain/services/workspace/update-workspace-service'
 import {
   deleteMembership,
+  findMembershipRole,
   listWorkspaceMembers,
   updateMembershipRole,
 } from '@/infra/db/repositories/membership-repository'
@@ -15,6 +17,7 @@ import {
   findById as findWorkspaceById,
 } from '@/infra/db/repositories/workspaces-repository'
 import { replyWithError } from '@/infra/http/utils/reply-with'
+import { sessionMember } from '@/infra/http/utils/session-member'
 import { logger } from '@/infra/logger'
 import { withSpan } from '@/infra/utils/with-span'
 import {
@@ -37,7 +40,7 @@ export async function getMyWorkspacesController(
   reply: FastifyReply
 ) {
   return withSpan('get-my-workspaces', async () => {
-    const workspaces = await findByMemberId(request.member.id)
+    const workspaces = await findByMemberId(sessionMember(request).id)
     return reply.status(200).send({ workspaces })
   })
 }
@@ -66,8 +69,10 @@ export async function createWorkspaceController(
   reply: FastifyReply
 ) {
   return withSpan('create-workspace', async () => {
-    const { name, description, ownerId } =
-      createWorkspaceBodySchemaRequest.parse(request.body)
+    const body = createWorkspaceBodySchemaRequest.parse(request.body)
+    const { name, description } = body
+    // Session callers own what they create. Only API-key callers name the owner.
+    const ownerId = request.member?.id ?? body.ownerId
 
     const workspace = await createWorkspace({ name, description, ownerId })
 
@@ -142,10 +147,17 @@ export async function changeMemberRoleController(
     )
     const { role } = changeMemberRoleBodySchemaRequest.parse(request.body)
 
-    if (memberId === request.member.id) {
+    if (memberId === sessionMember(request).id) {
       return reply
         .status(403)
         .send({ message: 'You cannot change your own role' })
+    }
+
+    const workspace = await findWorkspaceById(workspaceId)
+    if (workspace?.ownerId === memberId) {
+      return reply
+        .status(403)
+        .send({ message: 'You cannot change the role of the workspace owner' })
     }
 
     const result = await updateMembershipRole(workspaceId, memberId, role)
@@ -177,7 +189,7 @@ export async function removeMemberController(
       request.params
     )
 
-    if (memberId === request.member.id) {
+    if (memberId === sessionMember(request).id) {
       return reply.status(403).send({ message: 'You cannot remove yourself' })
     }
 
@@ -207,6 +219,12 @@ export async function getWorkspaceController(
 
     if (workspace instanceof DomainError)
       return replyWithError(reply, workspace)
+
+    // A private workspace is reported as missing to anyone outside it.
+    const role = await findMembershipRole(id, sessionMember(request).id)
+    if (!workspace.isPublic && !role) {
+      return replyWithError(reply, new WorkspaceNotFound())
+    }
 
     return reply.status(200).send({ workspace })
   })

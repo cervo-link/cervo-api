@@ -5,6 +5,7 @@ import { acceptInvite } from '@/domain/services/workspace/accept-invite-service'
 import { createInvite } from '@/domain/services/workspace/create-invite-service'
 import { getInviteInfo } from '@/domain/services/workspace/get-invite-service'
 import { replyWithError } from '@/infra/http/utils/reply-with'
+import { sessionMember } from '@/infra/http/utils/session-member'
 import { withSpan } from '@/infra/utils/with-span'
 import {
   acceptInviteParamsSchemaRequest,
@@ -27,7 +28,7 @@ export async function createInviteController(
 
     const result = await createInvite(
       workspaceId,
-      request.member.id,
+      sessionMember(request).id,
       email,
       role,
       expiresInDays
@@ -69,8 +70,8 @@ export async function acceptInviteController(
 
     const result = await acceptInvite(
       token,
-      request.member.id,
-      request.member.email as string
+      sessionMember(request).id,
+      sessionMember(request).email as string
     )
 
     if (result instanceof DomainError) return replyWithError(reply, result)

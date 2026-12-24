@@ -4,6 +4,7 @@ import { DomainError } from '@/domain/errors/domain-error'
 import { findMembership } from '@/infra/db/repositories/membership-repository'
 import { findByOwnerId } from '@/infra/db/repositories/workspaces-repository'
 import { makeMember, makeRawMember } from '@/tests/factories/make-member'
+import { unwrapOrThrow } from '@/tests/factories/unwrap'
 import { createMemberFromOAuth } from './create-member-from-oauth-service'
 
 describe('createMemberFromOAuth', () => {
@@ -14,14 +15,13 @@ describe('createMemberFromOAuth', () => {
       userId: 'user-id-123',
       name: raw.name ?? '',
       email: raw.email ?? '',
-      username: raw.username ?? '',
     })
 
     expect(result).toEqual({
       id: expect.any(String),
       userId: 'user-id-123',
       name: raw.name,
-      username: raw.username,
+      username: expect.any(String),
       email: raw.email,
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date),
@@ -36,7 +36,6 @@ describe('createMemberFromOAuth', () => {
       userId: 'user-id-456',
       name: raw.name ?? '',
       email: raw.email ?? '',
-      username: raw.username ?? '',
     })
 
     expect(result).not.toBeInstanceOf(DomainError)
@@ -64,7 +63,6 @@ describe('createMemberFromOAuth', () => {
       userId: 'user-id-789',
       name: raw.name ?? '',
       email: raw.email ?? '',
-      username: raw.username ?? '',
     })
 
     expect(result).not.toBeInstanceOf(DomainError)
@@ -94,7 +92,6 @@ describe('createMemberFromOAuth', () => {
       userId: 'user-id-abc',
       name: raw.name ?? '',
       email: raw.email ?? '',
-      username: raw.username ?? '',
     })
 
     expect(result).not.toBeInstanceOf(DomainError)
@@ -109,12 +106,33 @@ describe('createMemberFromOAuth', () => {
       userId: 'user-id-dup',
       name: 'Duplicate User',
       email: existing.email ?? '',
-      username: 'unique-username-for-dup-test',
     })
 
     expect(result).toBeInstanceOf(CannotCreateDuplicatedMember)
 
     const workspace = await findByOwnerId(existing.id)
     expect(workspace).toBeNull()
+  })
+
+  it('should give the second member a different username when two emails share the local part', async () => {
+    const localPart = `shared_${Date.now()}`
+
+    const first = unwrapOrThrow(
+      await createMemberFromOAuth({
+        userId: 'user-id-first',
+        name: 'First',
+        email: `${localPart}@a.example`,
+      })
+    )
+    const second = unwrapOrThrow(
+      await createMemberFromOAuth({
+        userId: 'user-id-second',
+        name: 'Second',
+        email: `${localPart}@b.example`,
+      })
+    )
+
+    expect(first.username).toBe(localPart)
+    expect(second.username).toMatch(new RegExp(`^${localPart}_[0-9a-f]{6}$`))
   })
 })

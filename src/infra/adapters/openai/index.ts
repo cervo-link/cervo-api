@@ -19,7 +19,10 @@ async function generateEmbedding(text: string) {
       model: 'text-embedding-3-small',
       input: text,
     })
-    return response.data[0].embedding
+    return (
+      response.data[0]?.embedding ??
+      new FailedToGenerateEmbedding('Empty embedding response')
+    )
   } catch (error) {
     return new FailedToGenerateEmbedding(`OpenAI embedding error: ${error}`)
   }
@@ -51,7 +54,7 @@ async function summarize(text: string) {
       ],
       max_tokens: 200,
     })
-    const summary = completion.choices[0].message.content?.trim()
+    const summary = completion.choices[0]?.message.content?.trim()
     if (!summary) return new FailedToSummarize('Empty summary response')
     return summary
   } catch (error) {
@@ -74,7 +77,7 @@ async function generateTitle(text: string) {
       ],
       max_tokens: 30,
     })
-    const title = completion.choices[0].message.content?.trim()
+    const title = completion.choices[0]?.message.content?.trim()
     if (!title) return new FailedToSummarize('Empty title response')
     return title
   } catch (error) {
@@ -97,7 +100,7 @@ async function generateTags(text: string) {
       ],
       max_tokens: 50,
     })
-    const raw = completion.choices[0].message.content?.trim()
+    const raw = completion.choices[0]?.message.content?.trim()
     if (!raw) return new FailedToSummarize('Empty tags response')
     const tags = raw
       .split(',')
@@ -124,7 +127,7 @@ async function explain(query: string, summaries: string[]) {
       ],
       max_tokens: 300,
     })
-    const raw = completion.choices[0].message.content?.trim()
+    const raw = completion.choices[0]?.message.content?.trim()
     if (!raw) return new FailedToSummarize('Empty explanation response')
     const lines = raw
       .split('\n')
