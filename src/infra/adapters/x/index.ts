@@ -1,6 +1,8 @@
 import { config } from '@/config'
 import { FailedToScrap } from '@/domain/errors/failed-to-scrap'
 
+const TIMEOUT_MS = 10_000
+
 const X_HOSTS = ['x.com', 'twitter.com', 'www.x.com', 'www.twitter.com']
 
 export function isXUrl(url: string): boolean {
@@ -18,7 +20,9 @@ export async function scrapeXPost(
   const baseUrl = config.x.X_OEMBED_URL
   const endpoint = `${baseUrl}?url=${encodeURIComponent(url)}&omit_script=true`
 
-  const response = await fetch(endpoint)
+  const response = await fetch(endpoint, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
 
   if (!response.ok) {
     return new FailedToScrap(

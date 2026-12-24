@@ -1,50 +1,48 @@
-import type { Tracer } from '@opentelemetry/api'
-import { request } from 'undici'
 import { config } from '@/config'
 import type { DomainError } from '@/domain/errors/domain-error'
 import { FailedToGenerateEmbedding } from '@/domain/errors/failed-to-generate-embedding'
+import { inSpan } from '@/infra/adapters/in-span'
+import { EMBEDDING_DIMENSIONS } from '@/infra/db/schema'
 import type { EmbeddingService } from '@/infra/ports/embedding'
 
-type EmbeddingGemmaResponse = {
-  embedding: number[]
-}
+const TIMEOUT_MS = 30_000
 
-export async function generateEmbedding(message: string) {
-  const url = `${config.embeddingGemma.EMBEDDINGGEMMA_URL}/api/embeddings`
+export async function generateEmbedding(
+  message: string
+): Promise<number[] | DomainError> {
+  const response = await fetch(
+    `${config.embeddingGemma.EMBEDDINGGEMMA_URL}/api/embeddings`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'embeddinggemma:latest', prompt: message }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }
+  )
 
-  const options = {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'embeddinggemma:latest',
-      prompt: message,
-    }),
-  }
-
-  const response = await request(url, options)
-
-  if (response.statusCode !== 200) {
-    const body = (await response.body.json()) as { message: string }
+  if (!response.ok) {
     return new FailedToGenerateEmbedding(
-      `HTTP ${response.statusCode}: ${body.message || 'Request failed'}`
+      `EmbeddingGemma answered HTTP ${response.status}`
     )
   }
 
-  const data = (await response.body.json()) as EmbeddingGemmaResponse
+  const { embedding } = (await response.json()) as { embedding: number[] }
+  if (embedding.length > EMBEDDING_DIMENSIONS) {
+    return new FailedToGenerateEmbedding('Embedding does not fit the column')
+  }
 
-  return data.embedding
+  // The column is sized for OpenAI. EmbeddingGemma returns fewer values; zero
+  // padding leaves the cosine distance between two of its vectors unchanged.
+  const padding = new Array<number>(EMBEDDING_DIMENSIONS - embedding.length)
+  return [...embedding, ...padding.fill(0)]
 }
 
 export const EmbeddingGemmaAdapter: EmbeddingService = {
-  generateEmbedding: async (
-    message: string,
-    tracer: Tracer
-  ): Promise<number[] | DomainError> =>
-    tracer.startActiveSpan('generate-embedding-embeddinggemma', async span => {
-      const embedding = await generateEmbedding(message)
-      span.end()
-      return embedding
-    }),
+  generateEmbedding: (message, tracer) =>
+    inSpan(
+      tracer,
+      'generate-embedding-embeddinggemma',
+      new FailedToGenerateEmbedding(),
+      () => generateEmbedding(message)
+    ),
 }

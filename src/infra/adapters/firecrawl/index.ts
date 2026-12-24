@@ -1,9 +1,11 @@
 import FirecrawlApp from '@mendable/firecrawl-js'
-import type { Tracer } from '@opentelemetry/api'
 import { config } from '@/config'
 import { FailedToScrap } from '@/domain/errors/failed-to-scrap'
+import { inSpan } from '@/infra/adapters/in-span'
 import { isXUrl, scrapeXPost } from '@/infra/adapters/x'
 import type { ScrappingService } from '@/infra/ports/scrapping'
+
+const TIMEOUT_MS = 60_000
 
 async function scrapping(url: string) {
   if (isXUrl(url)) {
@@ -15,22 +17,17 @@ async function scrapping(url: string) {
     apiUrl: config.firecrawl.FIRECRAWL_URL,
   })
 
-  try {
-    const response = await client.scrape(url, {
-      formats: ['markdown'],
-      onlyMainContent: true,
-    })
-    return response.markdown ?? ''
-  } catch (error) {
-    return new FailedToScrap(`Firecrawl error: ${error as string}`)
-  }
+  const response = await client.scrape(url, {
+    formats: ['markdown'],
+    onlyMainContent: true,
+    timeout: TIMEOUT_MS,
+  })
+  return response.markdown ?? ''
 }
 
 export const FirecrawlAdapter: ScrappingService = {
-  scrapping: async (url: string, tracer: Tracer) =>
-    tracer.startActiveSpan('firecrawl-service', async span => {
-      const response = await scrapping(url)
-      span.end()
-      return response
-    }),
+  scrapping: (url, tracer) =>
+    inSpan(tracer, 'firecrawl-service', new FailedToScrap(), () =>
+      scrapping(url)
+    ),
 }

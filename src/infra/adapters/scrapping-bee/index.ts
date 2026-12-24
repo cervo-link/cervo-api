@@ -1,9 +1,11 @@
-import type { Tracer } from '@opentelemetry/api'
 import scrapingbee from 'scrapingbee'
 import { config } from '@/config'
 import { FailedToScrap } from '@/domain/errors/failed-to-scrap'
+import { inSpan } from '@/infra/adapters/in-span'
 import { isXUrl, scrapeXPost } from '@/infra/adapters/x'
 import type { ScrappingService } from '@/infra/ports/scrapping'
+
+const TIMEOUT_MS = 60_000
 
 export async function scrapping(url: string) {
   if (isXUrl(url)) {
@@ -23,6 +25,7 @@ export async function scrapping(url: string) {
       ai_query: prompt,
       render_js: true,
     },
+    timeout: TIMEOUT_MS,
   })
 
   if (response.status !== 200) {
@@ -33,10 +36,8 @@ export async function scrapping(url: string) {
 }
 
 export const ScrappingBeeAdapter: ScrappingService = {
-  scrapping: async (url: string, tracer: Tracer) =>
-    tracer.startActiveSpan('scrapping-bee-service', async span => {
-      const response = await scrapping(url)
-      span.end()
-      return response
-    }),
+  scrapping: (url, tracer) =>
+    inSpan(tracer, 'scrapping-bee-service', new FailedToScrap(), () =>
+      scrapping(url)
+    ),
 }

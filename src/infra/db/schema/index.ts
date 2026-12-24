@@ -127,6 +127,9 @@ export const memberships = pgTable(
   ]
 )
 
+// Sized for OpenAI text-embedding-3-small.
+export const EMBEDDING_DIMENSIONS = 1536
+
 export const bookmarks = pgTable(
   'bookmarks',
   {
@@ -143,7 +146,7 @@ export const bookmarks = pgTable(
     tags: text('tags').array(),
     failureReason: text('failure_reason'),
     source: text('source').default('web').notNull(),
-    embedding: vector('embedding', { dimensions: 1536 }),
+    embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
     createdAt: timestamp().defaultNow().notNull(),
     updatedAt: timestamp().defaultNow().notNull(),
     visible: boolean().default(true).notNull(),
