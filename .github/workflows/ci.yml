@@ -47,9 +47,12 @@ jobs:
           DATABASE_URL: postgres://ci:ci@localhost:5432/ci
 
       - name: Schema has no change without a migration
+        # A clean tree is not enough. When the generator cannot tell a renamed
+        # column from a new one it asks, and without a terminal it then exits 0
+        # and writes nothing. Only its "nothing to migrate" line means no drift.
         run: |
-          bun run db:generate
-          test -z "$(git status --porcelain -- src/infra/db/migrations)"
+          bun run db:generate | tee "$RUNNER_TEMP/generate.log"
+          grep -q 'nothing to migrate' "$RUNNER_TEMP/generate.log"
         env:
           DATABASE_URL: postgres://ci:ci@localhost:5432/ci
 
