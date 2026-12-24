@@ -93,6 +93,23 @@ describe('mergeMembers', () => {
     expect(await listWorkspaceMembers(workspace.id)).toHaveLength(1)
   })
 
+  it('should keep the stronger role when both are members of a workspace', async () => {
+    const real = await makeMember()
+    const shadow = await makeShadowMember()
+    const other = await makeMember()
+    const owned = await makeWorkspace({ ownerId: shadow.id })
+    await makeMembership(owned.id, shadow.id, 'owner')
+    await makeMembership(owned.id, real.id, 'viewer')
+    const shared = await makeWorkspace({ ownerId: other.id })
+    await makeMembership(shared.id, shadow.id, 'editor')
+    await makeMembership(shared.id, real.id, 'viewer')
+
+    await mergeMembers(shadow.id, real.id)
+
+    expect(await findMembershipRole(owned.id, real.id)).toBe('owner')
+    expect(await findMembershipRole(shared.id, real.id)).toBe('editor')
+  })
+
   it('should delete shadow member and its identities after merge', async () => {
     const real = await makeMember()
     const shadow = await makeMember({
