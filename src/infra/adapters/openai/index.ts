@@ -3,6 +3,7 @@ import { config } from '@/config'
 import { FailedToGenerateEmbedding } from '@/domain/errors/failed-to-generate-embedding'
 import { FailedToSummarize } from '@/domain/errors/failed-to-summarize'
 import { inSpan } from '@/infra/adapters/in-span'
+import { parseNumberedLines, parseTags } from '@/infra/adapters/parse-answer'
 import type { EmbeddingService } from '@/infra/ports/embedding'
 import type { SummarizeService } from '@/infra/ports/summarize'
 
@@ -38,11 +39,20 @@ export const OpenAIEmbeddingAdapter: EmbeddingService = {
 
 // Summarize
 
-async function summarize(text: string) {
-  const client = getClient()
-  const completion = await client.chat.completions.create({
+type Message = { role: 'system' | 'user'; content: string }
+
+async function complete(messages: Message[], maxTokens: number) {
+  const completion = await getClient().chat.completions.create({
     model: 'gpt-4o-mini',
-    messages: [
+    messages,
+    max_tokens: maxTokens,
+  })
+  return completion.choices[0]?.message.content?.trim()
+}
+
+async function summarize(text: string) {
+  const summary = await complete(
+    [
       {
         role: 'system',
         content:
@@ -50,18 +60,14 @@ async function summarize(text: string) {
       },
       { role: 'user', content: text },
     ],
-    max_tokens: 200,
-  })
-  const summary = completion.choices[0]?.message.content?.trim()
-  if (!summary) return new FailedToSummarize('Empty summary response')
-  return summary
+    200
+  )
+  return summary || new FailedToSummarize('Empty summary response')
 }
 
 async function generateTitle(text: string) {
-  const client = getClient()
-  const completion = await client.chat.completions.create({
-    model: 'gpt-4o-mini',
-    messages: [
+  const title = await complete(
+    [
       {
         role: 'system',
         content:
@@ -69,18 +75,14 @@ async function generateTitle(text: string) {
       },
       { role: 'user', content: text.slice(0, 2000) },
     ],
-    max_tokens: 30,
-  })
-  const title = completion.choices[0]?.message.content?.trim()
-  if (!title) return new FailedToSummarize('Empty title response')
-  return title
+    30
+  )
+  return title || new FailedToSummarize('Empty title response')
 }
 
 async function generateTags(text: string) {
-  const client = getClient()
-  const completion = await client.chat.completions.create({
-    model: 'gpt-4o-mini',
-    messages: [
+  const answer = await complete(
+    [
       {
         role: 'system',
         content:
@@ -88,37 +90,24 @@ async function generateTags(text: string) {
       },
       { role: 'user', content: text.slice(0, 2000) },
     ],
-    max_tokens: 50,
-  })
-  const raw = completion.choices[0]?.message.content?.trim()
-  if (!raw) return new FailedToSummarize('Empty tags response')
-  const tags = raw
-    .split(',')
-    .map(t => t.trim().toLowerCase())
-    .filter(t => t.length > 0)
-    .slice(0, 5)
+    50
+  )
+  const tags = parseTags(answer ?? '')
   return tags.length > 0 ? tags : new FailedToSummarize('Empty tags response')
 }
 
 async function explain(query: string, summaries: string[]) {
-  const client = getClient()
   const numbered = summaries.map((s, i) => `${i + 1}. ${s}`).join('\n')
-  const completion = await client.chat.completions.create({
-    model: 'gpt-4o-mini',
-    messages: [
+  const answer = await complete(
+    [
       {
         role: 'system',
         content: `Given the search query "${query}", explain in one sentence why each of the following summaries is relevant. Reply with ONLY a numbered list matching the input order, no extra text:\n${numbered}`,
       },
     ],
-    max_tokens: 300,
-  })
-  const raw = completion.choices[0]?.message.content?.trim()
-  if (!raw) return new FailedToSummarize('Empty explanation response')
-  const lines = raw
-    .split('\n')
-    .map(l => l.replace(/^\d+\.\s*/, '').trim())
-    .filter(l => l.length > 0)
+    300
+  )
+  const lines = parseNumberedLines(answer ?? '')
   return lines.length > 0
     ? lines
     : new FailedToSummarize('Empty explanation response')

@@ -1,6 +1,7 @@
 import { config } from '@/config'
 import { FailedToSummarize } from '@/domain/errors/failed-to-summarize'
 import { inSpan } from '@/infra/adapters/in-span'
+import { parseNumberedLines, parseTags } from '@/infra/adapters/parse-answer'
 import type { SummarizeService } from '@/infra/ports/summarize'
 
 const TIMEOUT_MS = 60_000
@@ -69,11 +70,7 @@ export async function generateTags(
   const answer = await generate(`${prompt} ${text.slice(0, 2000)}`)
   if (answer instanceof FailedToSummarize) return answer
 
-  const tags = answer
-    .split(',')
-    .map(t => t.trim().toLowerCase())
-    .filter(t => t.length > 0)
-    .slice(0, 5)
+  const tags = parseTags(answer)
 
   return tags.length > 0 ? tags : new FailedToSummarize('Empty tags response')
 }
@@ -89,10 +86,7 @@ export async function explain(
   const answer = await generate(prompt)
   if (answer instanceof FailedToSummarize) return answer
 
-  const lines = answer
-    .split('\n')
-    .map(l => l.replace(/^\d+\.\s*/, '').trim())
-    .filter(l => l.length > 0)
+  const lines = parseNumberedLines(answer)
 
   return lines.length > 0
     ? lines
