@@ -1,7 +1,9 @@
+import { sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { BookmarkNotFound } from '@/domain/errors/bookmark-not-found'
 import { BookmarkNotInFailedState } from '@/domain/errors/bookmark-not-in-failed-state'
 import { DomainError } from '@/domain/errors/domain-error'
+import { db } from '@/infra/db'
 import { findBookmarkById } from '@/infra/db/repositories/bookmark-repository'
 import { makeBookmark } from '@/tests/factories/make-bookmark'
 import { makeRawEmbedding } from '@/tests/factories/make-embedding'
@@ -160,6 +162,9 @@ describe('retryBookmark', () => {
         summarizeService
       )
 
+    // Open two connections first, so the calls below really overlap.
+    await Promise.all([db.execute(sql`select 1`), db.execute(sql`select 1`)])
+
     const results = await Promise.all([retry(), retry()])
 
     expect(results.filter(result => result === null)).toHaveLength(1)
@@ -173,28 +178,31 @@ describe('retryBookmark', () => {
     expect(scrappingService.scrapping).toHaveBeenCalledTimes(1)
   })
 
-  it('should retry a bookmark that was left in processing by a restart', async () => {
-    const member = await makeMember()
-    const workspace = await makeWorkspace({ ownerId: member.id })
-    await makeMembership(workspace.id, member.id)
-    const bookmark = await makeBookmark({
-      workspaceId: workspace.id,
-      memberId: member.id,
-      status: 'processing',
-      updatedAt: new Date(Date.now() - 11 * 60 * 1000),
-    })
-    const { scrappingService, embeddingService, summarizeService } =
-      makeMockServices()
+  it.each(['submitted', 'processing'])(
+    'should retry a bookmark that a restart left in %s',
+    async status => {
+      const member = await makeMember()
+      const workspace = await makeWorkspace({ ownerId: member.id })
+      await makeMembership(workspace.id, member.id)
+      const bookmark = await makeBookmark({
+        workspaceId: workspace.id,
+        memberId: member.id,
+        status,
+        updatedAt: new Date(Date.now() - 11 * 60 * 1000),
+      })
+      const { scrappingService, embeddingService, summarizeService } =
+        makeMockServices()
 
-    const result = await retryBookmark(
-      bookmark.id,
-      scrappingService,
-      embeddingService,
-      summarizeService
-    )
+      const result = await retryBookmark(
+        bookmark.id,
+        scrappingService,
+        embeddingService,
+        summarizeService
+      )
 
-    expect(result).toBeNull()
-  })
+      expect(result).toBeNull()
+    }
+  )
 
   it('should not retry a bookmark that is still being processed', async () => {
     const member = await makeMember()

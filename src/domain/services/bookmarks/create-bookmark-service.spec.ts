@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { BookmarkAlreadyExists } from '@/domain/errors/bookmark-already-exists'
+import { findBookmarkById } from '@/infra/db/repositories/bookmark-repository'
 import { makeBookmark } from '@/tests/factories/make-bookmark'
 import { makeRawEmbedding } from '@/tests/factories/make-embedding'
 import { makeMember } from '@/tests/factories/make-member'
@@ -99,5 +100,8 @@ describe('createBookmark', () => {
     expect(result.id).toBe(failed.id)
     expect(result.status).toBe('submitted')
     expect(result.failureReason).toBeNull()
+    await vi.waitFor(async () => {
+      expect((await findBookmarkById(failed.id))?.status).toBe('ready')
+    })
   })
 })

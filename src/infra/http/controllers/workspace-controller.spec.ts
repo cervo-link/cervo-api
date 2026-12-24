@@ -163,6 +163,19 @@ describe('WorkspaceController', () => {
       expect(response.statusCode).toBe(404)
     })
 
+    it('should show a public workspace to a member outside it', async () => {
+      const workspace = await makeWorkspace({ isPublic: true })
+      currentMember = await makeMember()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/workspaces?id=${workspace.id}`,
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(JSON.parse(response.body).workspace.id).toBe(workspace.id)
+    })
+
     it('should return 404 when workspace is not found', async () => {
       currentMember = await makeMember()
 

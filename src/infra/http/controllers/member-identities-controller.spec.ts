@@ -152,6 +152,8 @@ describe('POST /members/me/identities', () => {
       provider: 'discord',
       providerUserId,
     })
+    // Someone else signed in with that account; the caller with another one.
+    await makeProviderAccount('discord', providerUserId)
     const otherAccount = `me-own-${randomUUID()}`
     const userId = await makeProviderAccount('discord', otherAccount)
     currentMember = await makeMember({ userId })

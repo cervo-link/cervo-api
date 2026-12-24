@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { faker } from '@faker-js/faker'
 
 import type { InsertMember } from '@/domain/entities/member'
@@ -9,9 +10,9 @@ type Overrides = Partial<InsertMember>
 export function makeRawMember(overrides: Overrides = {}): InsertMember {
   return {
     name: faker.person.fullName(),
-    email: faker.internet.email(),
+    email: `${randomUUID()}@example.com`,
     active: true,
-    username: faker.internet.username(),
+    username: `user_${randomUUID()}`,
     ...overrides,
   }
 }
