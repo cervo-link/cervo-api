@@ -1,5 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import type { InsertMember, Member } from '@/domain/entities/member'
+import type { InsertWorkspace } from '@/domain/entities/workspace'
 import { CannotCreateDuplicatedMember } from '@/domain/errors/cannot-create-duplicated-member'
 import type { DomainError } from '@/domain/errors/domain-error'
 import { db } from '@/infra/db/'
@@ -14,6 +15,7 @@ import {
 import { handleInsertError } from '@/infra/db/utils/insert-with-error-handling'
 import type { Transaction } from '@/infra/db/utils/transactions'
 import { withSpan } from '@/infra/utils/with-span'
+import { insertWorkspaceWithOwnerWithTransaction } from './workspaces-repository'
 
 export async function insertMember(
   member: InsertMember
@@ -21,6 +23,30 @@ export async function insertMember(
   return withSpan('insert-member', () =>
     handleInsertError(
       () => db.insert(members).values(member).returning(),
+      CannotCreateDuplicatedMember,
+      'Failed to insert member'
+    )
+  )
+}
+
+// A member without a workspace cannot save or search, and nothing creates
+// the workspace later, so the member, the workspace and its owner membership
+// are written together.
+export async function insertMemberWithWorkspace(
+  member: InsertMember,
+  workspace: InsertWorkspace
+): Promise<Member | DomainError> {
+  return withSpan('insert-member-with-workspace', () =>
+    handleInsertError(
+      () =>
+        db.transaction(async tx => {
+          const created = await tx.insert(members).values(member).returning()
+          const memberId = created[0]?.id
+          if (!memberId) return []
+
+          await insertWorkspaceWithOwnerWithTransaction(tx, workspace, memberId)
+          return created
+        }),
       CannotCreateDuplicatedMember,
       'Failed to insert member'
     )

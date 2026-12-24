@@ -6,6 +6,7 @@ import { db } from '@/infra/db'
 import type { MembershipRole } from '@/infra/db/schema'
 import { schema } from '@/infra/db/schema'
 import { handleInsertError } from '@/infra/db/utils/insert-with-error-handling'
+import type { Transaction } from '@/infra/db/utils/transactions'
 import { withSpan } from '@/infra/utils/with-span'
 
 export async function insertWorkspace(
@@ -20,6 +21,24 @@ export async function insertWorkspace(
   )
 }
 
+export async function insertWorkspaceWithOwnerWithTransaction(
+  tx: Transaction,
+  workspace: InsertWorkspace,
+  ownerId: string
+): Promise<Workspace[]> {
+  const created = await tx
+    .insert(schema.workspaces)
+    .values({ ...workspace, ownerId })
+    .returning()
+  const workspaceId = created[0]?.id
+  if (!workspaceId) return []
+
+  await tx
+    .insert(schema.memberships)
+    .values({ memberId: ownerId, workspaceId, role: 'owner' })
+  return created
+}
+
 // A workspace without its owner membership cannot be opened by anyone, so
 // both rows are written in one transaction.
 export async function insertWorkspaceWithOwner(
@@ -29,19 +48,9 @@ export async function insertWorkspaceWithOwner(
   return withSpan('insert-workspace-with-owner', () =>
     handleInsertError(
       () =>
-        db.transaction(async tx => {
-          const created = await tx
-            .insert(schema.workspaces)
-            .values({ ...workspace, ownerId })
-            .returning()
-          const workspaceId = created[0]?.id
-          if (!workspaceId) return []
-
-          await tx
-            .insert(schema.memberships)
-            .values({ memberId: ownerId, workspaceId, role: 'owner' })
-          return created
-        }),
+        db.transaction(tx =>
+          insertWorkspaceWithOwnerWithTransaction(tx, workspace, ownerId)
+        ),
       CannotCreateWorkspaceAlreadyExists,
       'Failed to insert workspace'
     )
