@@ -51,6 +51,9 @@ export const retryBookmarkParamsSchema = z.object({
 
 export const retryBookmarkResponseSchema = {
   200: z.object({ message: z.string() }).describe('Retry triggered'),
+  403: z
+    .object({ message: z.string() })
+    .describe('The member cannot manage links in this workspace'),
   404: z.object({ message: z.string() }).describe('Bookmark not found'),
   409: z
     .object({ message: z.string() })
@@ -76,6 +79,9 @@ export const deleteBookmarkResponseSchema = {
   200: z.object({
     message: z.string(),
   }),
+  403: z
+    .object({ message: z.string() })
+    .describe('The member cannot manage links in this workspace'),
   404: z.object({
     message: z.string(),
   }),
@@ -93,6 +99,12 @@ export const getBookmarkByIdResponseSchema = {
 export const getBookmarksBodySchemaResponse = {
   500: z.object({ message: z.string() }).describe('Failed to get bookmarks'),
   400: z.object({ message: z.string() }).describe('Failed to get bookmarks'),
+  403: z
+    .object({ message: z.string() })
+    .describe('The member cannot read links in this workspace'),
+  404: z
+    .object({ message: z.string() })
+    .describe('Workspace or member not found'),
   200: z
     .array(bookmarkWithExplanationSchema)
     .describe('Bookmarks retrieved successfully'),
