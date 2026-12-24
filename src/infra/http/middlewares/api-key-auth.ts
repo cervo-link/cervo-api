@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { config } from '@/config'
 
@@ -8,12 +9,12 @@ export async function apiKeyAuth(request: FastifyRequest, reply: FastifyReply) {
     return reply.code(401).send({
       error: 'Unauthorized',
       message:
-        'API key is required. Provide it via Authorization header, X-API-Key header, or api_key query parameter.',
+        'API key is required. Provide it via the Authorization or X-API-Key header.',
       statusCode: 401,
     })
   }
 
-  if (apiKey !== config.auth.API_KEY) {
+  if (!isSameKey(apiKey, config.auth.API_KEY)) {
     return reply.code(403).send({
       error: 'Forbidden',
       message: 'Invalid API key',
@@ -22,6 +23,15 @@ export async function apiKeyAuth(request: FastifyRequest, reply: FastifyReply) {
   }
 }
 
+// Hashing gives both sides the same length, so the comparison time does not
+// depend on how much of the key the caller guessed.
+function isSameKey(candidate: string, expected: string): boolean {
+  const digest = (value: string) => createHash('sha256').update(value).digest()
+  return timingSafeEqual(digest(candidate), digest(expected))
+}
+
+// The key is read from headers only: a key in the query string would be
+// written to the request log and to traces.
 function extractApiKey(request: FastifyRequest): string | null {
   const authHeader = request.headers.authorization
   if (authHeader?.startsWith('Bearer ')) {
@@ -33,11 +43,6 @@ function extractApiKey(request: FastifyRequest): string | null {
     return (
       (Array.isArray(apiKeyHeader) ? apiKeyHeader[0] : apiKeyHeader) ?? null
     )
-  }
-
-  const query = request.query as Record<string, unknown>
-  if (query.api_key && typeof query.api_key === 'string') {
-    return query.api_key
   }
 
   return null

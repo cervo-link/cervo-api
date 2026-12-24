@@ -1,5 +1,6 @@
 import { fromNodeHeaders } from 'better-auth/node'
 import type { FastifyReply, FastifyRequest } from 'fastify'
+import { config } from '@/config'
 import { auth } from '@/infra/auth'
 import { findByUserId } from '@/infra/db/repositories/members-repository'
 import { logger } from '@/infra/logger'
@@ -8,6 +9,17 @@ export async function sessionAuth(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
+  // The session cookie is SameSite=None, so a foreign page can make the
+  // browser send it. CORS only hides the answer; this stops the request.
+  const { origin } = request.headers
+  if (origin && !config.betterAuth.TRUSTED_ORIGINS.includes(origin)) {
+    return reply.code(403).send({
+      error: 'Forbidden',
+      message: 'Origin not allowed.',
+      statusCode: 403,
+    })
+  }
+
   let session: Awaited<ReturnType<typeof auth.api.getSession>>
   try {
     session = await auth.api.getSession({

@@ -19,7 +19,7 @@ const ba = config.betterAuth
 export const auth = betterAuth({
   baseURL: ba.BETTER_AUTH_URL,
   secret: ba.BETTER_AUTH_SECRET,
-  trustedOrigins: ['*'],
+  trustedOrigins: ba.TRUSTED_ORIGINS,
   logger: betterAuthLogger,
   advanced: {
     useSecureCookies: true,

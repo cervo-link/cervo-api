@@ -17,28 +17,27 @@ import { registerHttpRequestMetrics } from '@/infra/telemetry/http-request-metri
 import { fastifyOtel } from '@/infra/telemetry/otel'
 import { routes } from './routes'
 
-const app = fastify({ logger: { level: 'info' } })
+const app = fastify({
+  logger: { level: config.app.LOG_LEVEL },
+  trustProxy: config.app.TRUST_PROXY,
+})
 
 app.register(fastifyOtel.plugin())
 registerHttpRequestMetrics(app)
 setErrorHandler(app)
 app.setValidatorCompiler(validatorCompiler)
 app.setSerializerCompiler(serializerCompiler)
+// The session cookie is SameSite=None, so reflecting any origin would let
+// every website read the API as the signed-in user.
 app.register(fastifyCors, {
-  origin: true,
+  origin: config.betterAuth.TRUSTED_ORIGINS,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 })
 
 app.register(fastifyCookie)
 
-app.register(fastifyRateLimit, {
-  max: 100,
-  timeWindow: '1 minute',
-  errorResponseBuilder: (_request, context) => ({
-    message: `Too many requests, please try again in ${context.after}`,
-  }),
-})
+app.register(fastifyRateLimit, { max: 100, timeWindow: '1 minute' })
 
 enableSagger(app)
 
@@ -48,7 +47,7 @@ function setErrorHandler(app: FastifyInstance) {
   app.setErrorHandler((err, req, reply) => {
     if (hasZodFastifySchemaValidationErrors(err)) {
       return reply.code(400).send({
-        error: 'Response Validation Error',
+        error: 'Request Validation Error',
         message: err.message,
         statusCode: 400,
         details: {
@@ -59,24 +58,23 @@ function setErrorHandler(app: FastifyInstance) {
       })
     }
 
-    if (isResponseSerializationError(err)) {
-      return reply.code(500).send({
-        error: 'Internal Server Error',
-        message: "Response doesn't match the schema",
-        statusCode: 500,
-        details: {
-          issues: err.cause.issues,
-          method: err.method,
-          url: err.url,
-        },
-      })
+    const statusCode = err.statusCode ?? 500
+    if (statusCode < 500) {
+      return reply
+        .code(statusCode)
+        .send({ error: err.name, message: err.message, statusCode })
     }
 
-    app.log.error({ err }, 'unhandled error')
-    return reply.code(err.statusCode ?? 500).send({
-      error: err.name,
-      message: err.message,
-      statusCode: err.statusCode ?? 500,
+    // Driver and serialization errors carry SQL, parameters and schema
+    // details: they go to the log, never to the client.
+    const issues = isResponseSerializationError(err)
+      ? err.cause.issues
+      : undefined
+    app.log.error({ err, issues }, 'unhandled error')
+    return reply.code(statusCode).send({
+      error: 'Internal Server Error',
+      message: 'Internal server error',
+      statusCode,
     })
   })
 }
@@ -111,15 +109,9 @@ function enableSagger(server: FastifyInstance) {
             name: 'X-API-Key',
             description: 'API key in X-API-Key header',
           },
-          apiKeyQuery: {
-            type: 'apiKey',
-            in: 'query',
-            name: 'api_key',
-            description: 'API key in query parameter',
-          },
         },
       },
-      security: [{ bearerAuth: [] }, { apiKeyHeader: [] }, { apiKeyQuery: [] }],
+      security: [{ bearerAuth: [] }, { apiKeyHeader: [] }],
     },
     transform: transformSwaggerSchema,
   })

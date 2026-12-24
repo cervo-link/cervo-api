@@ -58,18 +58,14 @@ describe('API Key Authentication Middleware', () => {
     expect(replyCodeMock).not.toHaveBeenCalled()
   })
 
-  it('should accept valid API key from query parameter', async () => {
+  it('should reject an API key sent in the query string', async () => {
     mockRequest.query = {
       api_key: 'test-valid-api-key',
     }
 
-    const result = await apiKeyAuth(
-      mockRequest as FastifyRequest,
-      mockReply as FastifyReply
-    )
+    await apiKeyAuth(mockRequest as FastifyRequest, mockReply as FastifyReply)
 
-    expect(result).toBeUndefined()
-    expect(replyCodeMock).not.toHaveBeenCalled()
+    expect(replyCodeMock).toHaveBeenCalledWith(401)
   })
 
   it('should reject request with missing API key', async () => {

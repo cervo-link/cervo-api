@@ -12,6 +12,12 @@ function getAppConfig() {
   const schema = z.object({
     PORT: z.string().default('8080'),
     NODE_ENV: z.enum(['dev', 'production', 'test']).default('test'),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    // Set to true only behind a proxy that overwrites X-Forwarded-For.
+    // Without it every client shares the proxy's IP and one rate-limit bucket.
+    TRUST_PROXY: z.stringbool().default(false),
   })
 
   return schema.parse(process.env)
@@ -87,11 +93,25 @@ function loadTelemetryEnvs() {
   return schema.parse(process.env)
 }
 
+const originSchema = z.url().transform(url => new URL(url).origin)
+
 function getBetterAuthConfig() {
   const schema = z.object({
     BETTER_AUTH_SECRET: z.string().min(1, 'BETTER_AUTH_SECRET is required'),
     BETTER_AUTH_URL: z.string().default('http://localhost:8080'),
     FRONTEND_URL: z.string().default('http://localhost:3000'),
+    // Extra browser origins allowed to call the API with the session cookie,
+    // comma separated (for example a preview deployment of the web app).
+    TRUSTED_ORIGINS: z
+      .string()
+      .default('')
+      .transform(value =>
+        value
+          .split(',')
+          .map(origin => origin.trim())
+          .filter(Boolean)
+      )
+      .pipe(z.array(originSchema)),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     DISCORD_CLIENT_ID: z.string().optional(),
@@ -100,7 +120,13 @@ function getBetterAuthConfig() {
     GITHUB_CLIENT_SECRET: z.string().optional(),
   })
 
-  return schema.parse(process.env)
+  const env = schema.parse(process.env)
+  const frontendOrigin = originSchema.parse(env.FRONTEND_URL)
+
+  return {
+    ...env,
+    TRUSTED_ORIGINS: [...new Set([frontendOrigin, ...env.TRUSTED_ORIGINS])],
+  }
 }
 
 export const config = {
