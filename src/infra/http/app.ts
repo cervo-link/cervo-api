@@ -79,13 +79,12 @@ function setErrorHandler(app: FastifyInstance) {
   })
 }
 
+export const swaggerSpecFile = resolve(import.meta.dirname, 'swagger/spec.json')
+
 function enableSagger(server: FastifyInstance) {
   if (config.app.NODE_ENV !== 'dev') {
     return
   }
-
-  const spec = './infra/http/swagger/spec.json'
-  const specFile = resolve(import.meta.dirname, '../..', spec)
 
   server.register(fastifySwagger, {
     openapi: {
@@ -122,7 +121,7 @@ function enableSagger(server: FastifyInstance) {
 
   if (config.app.NODE_ENV === 'dev') {
     server.ready(async () => {
-      await writeSwaggerSpec(server, specFile)
+      await writeSwaggerSpec(server, swaggerSpecFile)
     })
   }
 }

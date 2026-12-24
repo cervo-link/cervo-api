@@ -40,10 +40,17 @@ jobs:
       - name: Types
         run: bun run typecheck
 
-      - name: Migrations match the schema
+      - name: Migration files are consistent
         run: bun run db:check
         env:
-          # drizzle-kit check only reads the migration files; it never connects.
+          # drizzle-kit only reads the schema and the migration files here; it never connects.
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+
+      - name: Schema has no change without a migration
+        run: |
+          bun run db:generate
+          test -z "$(git status --porcelain -- src/infra/db/migrations)"
+        env:
           DATABASE_URL: postgres://ci:ci@localhost:5432/ci
 
       - name: OpenAPI spec is up to date

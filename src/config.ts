@@ -1,5 +1,11 @@
 import { z } from 'zod'
 
+// A blank value in an env file ("FIRECRAWL_URL=") means the variable is unset.
+const optionalUrl = z.preprocess(
+  value => value || undefined,
+  z.url().optional()
+)
+
 function getDbConfig() {
   const schema = z.object({
     DATABASE_URL: z.url(),
@@ -25,7 +31,7 @@ function getAppConfig() {
 
 function getGemmaConfig() {
   const schema = z.object({
-    GEMMA_URL: z.url().optional(),
+    GEMMA_URL: optionalUrl,
   })
 
   return schema.parse(process.env)
@@ -41,7 +47,7 @@ function getScrappingBeeConfig() {
 function getFirecrawlConfig() {
   const schema = z.object({
     FIRECRAWL_API_KEY: z.string().optional(),
-    FIRECRAWL_URL: z.url().optional(),
+    FIRECRAWL_URL: optionalUrl,
     SCRAPPING_PROVIDER: z
       .enum(['scrapping-bee', 'firecrawl'])
       .default('scrapping-bee'),
@@ -63,7 +69,7 @@ function getOpenAIConfig() {
 }
 function getEmbeddingGemmaConfig() {
   const schema = z.object({
-    EMBEDDINGGEMMA_URL: z.url().optional(),
+    EMBEDDINGGEMMA_URL: optionalUrl,
   })
 
   return schema.parse(process.env)
