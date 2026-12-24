@@ -4,29 +4,27 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     globalSetup: './src/tests/global-setup.ts',
+    // A random order exposes specs that depend on state left by another one.
+    sequence: { shuffle: true },
     coverage: {
       provider: 'v8',
-      include: ['src/domain/**', 'src/infra/**'],
+      include: ['src/**/*.ts'],
       exclude: [
         'src/**/*.spec.ts',
         'src/tests/**',
         'src/infra/db/migrations/**',
-        'src/infra/db/schema/**',
-        'src/infra/db/seed.ts',
-        'src/infra/http/app.ts',
-        'src/infra/http/server.ts',
         'src/infra/http/types.d.ts',
-        'src/infra/ports/**',
-        'src/infra/adapters/gemma/**',
-        'src/infra/adapters/embeddinggemma/**',
-        'src/infra/adapters/scrapping-bee/**',
-        'src/infra/adapters/firecrawl/**',
-        'src/infra/adapters/openai/**',
-        'src/infra/adapters/x/**',
-        'src/infra/telemetry/**',
+        // Entry points and wiring with no logic of their own
         'src/main.ts',
+        'src/infra/http/server.ts',
+        'src/infra/telemetry/**',
+        'src/infra/ports/**',
+        'src/domain/entities/**',
       ],
-      reporter: ['text', 'lcov'],
+      reporter: ['text-summary', 'lcov'],
+      // A floor a little under the measured numbers, so coverage cannot
+      // fall without a decision. Raise it as tests are added.
+      thresholds: { statements: 88, branches: 90, functions: 80, lines: 88 },
     },
   },
   resolve: {

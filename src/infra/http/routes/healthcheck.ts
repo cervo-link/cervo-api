@@ -6,6 +6,8 @@ export const healthcheckRoute: FastifyPluginAsyncZod = async server => {
     '/health',
     {
       config: { rateLimit: false },
+      // Probes call this every few seconds: keep them out of the request log.
+      logLevel: 'warn',
       schema: {
         tags: ['service'],
         operationId: 'healthcheck',

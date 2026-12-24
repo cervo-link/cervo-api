@@ -18,12 +18,6 @@
         "in": "header",
         "name": "X-API-Key",
         "description": "API key in X-API-Key header"
-      },
-      "apiKeyQuery": {
-        "type": "apiKey",
-        "in": "query",
-        "name": "api_key",
-        "description": "API key in query parameter"
       }
     },
     "schemas": {}
@@ -283,6 +277,26 @@
               }
             }
           },
+          "403": {
+            "description": "The member cannot save links in this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The member cannot save links in this workspace"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Workspace or member not found",
             "content": {
@@ -299,6 +313,26 @@
                   ],
                   "additionalProperties": false,
                   "description": "Workspace or member not found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The workspace already holds this link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The workspace already holds this link"
                 }
               }
             }
@@ -2868,6 +2902,26 @@
               }
             }
           },
+          "403": {
+            "description": "The session user has not signed in with this provider account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The session user has not signed in with this provider account"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Identity already linked to this account",
             "content": {
@@ -3324,6 +3378,26 @@
               }
             }
           },
+          "403": {
+            "description": "The member cannot save links in this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The member cannot save links in this workspace"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Workspace or member not found",
             "content": {
@@ -3340,6 +3414,26 @@
                   ],
                   "additionalProperties": false,
                   "description": "Workspace or member not found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The workspace already holds this link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The workspace already holds this link"
                 }
               }
             }
@@ -5190,9 +5284,6 @@
     },
     {
       "apiKeyHeader": []
-    },
-    {
-      "apiKeyQuery": []
     }
   ]
 }
