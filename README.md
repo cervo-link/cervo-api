@@ -454,8 +454,9 @@ A signed-in member links a Discord account through the provider's sign-in (`link
 
 A provider sign-in does not join an existing user by email. When the email of the provider account already has a user and that provider account is not attached to it, the sign-in is refused with `account_not_linked`: an email is not verified at sign-up, so that user may belong to someone else. A signed-in member attaches a provider with `linkSocial`.
 
-Three limits to know:
+Four limits to know:
 
+- **There is no password reset and no email verification.** A person who forgot the password of an account they never used a provider with cannot get in: the provider sign-in with the same email is refused, as said above. A person whose address someone else registered first can neither sign in with a provider nor sign up with it. Both need a mail provider.
 - **A link needs the API's cookies on the provider's redirect back to the API.** They arrive when the API and the web app share a site (`api.example.com` and `app.example.com`). On two different sites they arrive only in a browser that neither blocks nor partitions third-party cookies; in the others the link is refused with `link_session_mismatch`.
 - **A link has 10 minutes, and one browser finishes one link at a time.** The state cookie lasts as long as the state. Starting another link or sign-in in the same browser replaces the cookie, and the first one is then refused.
 - **Sign-in does not check the state cookie** (`account.skipStateCookieCheck` in `src/infra/auth.ts`). A sign-in callback address that was never used signs in whichever browser opens it, so someone can sign another person's browser into their own account. What that person then saves, and a Discord account they connect while in that session, goes to the other account: the link check stops a link that someone else started, not one the person starts inside a planted session. Remove the setting once sign-in is confirmed to work without it on the production addresses.
