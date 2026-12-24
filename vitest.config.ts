@@ -18,6 +18,8 @@ export default defineConfig({
         'src/main.ts',
         'src/infra/http/swagger/generate.ts',
         'src/infra/http/server.ts',
+        // Starts the OpenTelemetry SDK when it is imported, so no spec loads
+        // it: its endpoint and header parsing has no test.
         'src/infra/telemetry/**',
         'src/infra/ports/**',
         'src/domain/entities/**',
@@ -25,7 +27,7 @@ export default defineConfig({
       reporter: ['text-summary', 'lcov'],
       // A floor a little under the measured numbers, so coverage cannot
       // fall without a decision. Raise it as tests are added.
-      thresholds: { statements: 88, branches: 90, functions: 80, lines: 88 },
+      thresholds: { statements: 91, branches: 91, functions: 86, lines: 91 },
     },
   },
   resolve: {
