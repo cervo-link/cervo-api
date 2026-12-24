@@ -1,10 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import app from '@/infra/http/app'
 import { makeWaitingListEntry } from '@/tests/factories/make-waiting-list-entry'
 
 describe('joinWaitingListController', () => {
   it('should join the waiting list', async () => {
-    const email = `newuser-${Date.now()}@example.com`
+    const email = `newuser-${randomUUID()}@example.com`
 
     const response = await app.inject({
       method: 'POST',
@@ -24,7 +25,7 @@ describe('joinWaitingListController', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/waiting-list',
-      payload: { email: `defaultpromo-${Date.now()}@example.com` },
+      payload: { email: `defaultpromo-${randomUUID()}@example.com` },
     })
 
     expect(response.statusCode).toBe(201)
@@ -70,7 +71,7 @@ describe('joinWaitingListController', () => {
       method: 'POST',
       url: '/waiting-list',
       payload: {
-        email: `noauth-${Date.now()}@example.com`,
+        email: `noauth-${randomUUID()}@example.com`,
         allowPromoEmails: false,
       },
     })

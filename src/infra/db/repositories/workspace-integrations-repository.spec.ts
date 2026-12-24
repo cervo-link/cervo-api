@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { IntegrationAlreadyExists } from '@/domain/errors/integration-already-exists'
 import { makeWorkspace } from '@/tests/factories/make-workspace'
@@ -16,7 +17,7 @@ describe('workspace-integrations-repository', () => {
       const result = await insertWorkspaceIntegration({
         workspaceId: workspace.id,
         provider: 'discord',
-        providerId: `guild-${Date.now()}`,
+        providerId: `guild-${randomUUID()}`,
       })
 
       expect(result).toEqual(

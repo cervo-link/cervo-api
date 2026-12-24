@@ -1,4 +1,5 @@
 import assert from 'node:assert'
+import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { DomainError } from '@/domain/errors/domain-error'
 import { IdentityAlreadyExists } from '@/domain/errors/identity-already-exists'
@@ -9,7 +10,7 @@ import { createMemberPlatformIdentity } from './create-member-platform-identity-
 describe('createMemberPlatformIdentity', () => {
   it('should link a platform identity to a member', async () => {
     const member = await makeMember()
-    const providerUserId = `discord-user-${Date.now()}`
+    const providerUserId = `discord-user-${randomUUID()}`
 
     const result = await createMemberPlatformIdentity({
       memberId: member.id,
@@ -27,7 +28,7 @@ describe('createMemberPlatformIdentity', () => {
     const result = await createMemberPlatformIdentity({
       memberId: '00000000-0000-0000-0000-000000000000',
       provider: 'discord',
-      providerUserId: `discord-notfound-${Date.now()}`,
+      providerUserId: `discord-notfound-${randomUUID()}`,
     })
 
     expect(result).toBeInstanceOf(MemberNotFound)
@@ -35,7 +36,7 @@ describe('createMemberPlatformIdentity', () => {
 
   it('should return IdentityAlreadyExists when identity is duplicated', async () => {
     const member = await makeMember()
-    const providerUserId = `discord-dup-${Date.now()}`
+    const providerUserId = `discord-dup-${randomUUID()}`
 
     await createMemberPlatformIdentity({
       memberId: member.id,

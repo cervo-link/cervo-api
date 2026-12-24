@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { CannotCreateDuplicatedMember } from '@/domain/errors/cannot-create-duplicated-member'
 import { makeMember, makeRawMember } from '@/tests/factories/make-member'
@@ -82,7 +83,9 @@ describe('members-repository', () => {
     })
 
     it('should return null when not found', async () => {
-      const result = await findByEmail(`nonexistent-${Date.now()}@example.com`)
+      const result = await findByEmail(
+        `nonexistent-${randomUUID()}@example.com`
+      )
 
       expect(result).toBeNull()
     })
@@ -91,7 +94,7 @@ describe('members-repository', () => {
   describe('findByUserId', () => {
     it('should return the member when userId matches', async () => {
       const raw = makeRawMember()
-      const userId = `user-${Date.now()}`
+      const userId = `user-${randomUUID()}`
       const inserted = await insertMember({ ...raw, userId })
 
       const result = await findByUserId(userId)
@@ -102,7 +105,7 @@ describe('members-repository', () => {
     })
 
     it('should return null when userId not found', async () => {
-      const result = await findByUserId(`nonexistent-user-${Date.now()}`)
+      const result = await findByUserId(`nonexistent-user-${randomUUID()}`)
 
       expect(result).toBeNull()
     })

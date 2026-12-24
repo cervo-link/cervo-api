@@ -134,11 +134,87 @@ describe('retryBookmark', () => {
       summarizeService
     )
 
-    // Let the setImmediate fire and wait for all async DB operations to complete
-    await new Promise(resolve => setImmediate(resolve))
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await vi.waitFor(async () => {
+      const updated = await findBookmarkById(bookmark.id)
+      expect(updated?.status).toBe('ready')
+    })
+  })
 
-    const updated = await findBookmarkById(bookmark.id)
-    expect(updated?.status).toBe('ready')
+  it('should let only one of two concurrent retries start processing', async () => {
+    const member = await makeMember()
+    const workspace = await makeWorkspace({ ownerId: member.id })
+    await makeMembership(workspace.id, member.id)
+    const bookmark = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: member.id,
+      status: 'failed',
+      failureReason: 'scraping failed',
+    })
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
+    const retry = () =>
+      retryBookmark(
+        bookmark.id,
+        scrappingService,
+        embeddingService,
+        summarizeService
+      )
+
+    const results = await Promise.all([retry(), retry()])
+
+    expect(results.filter(result => result === null)).toHaveLength(1)
+    expect(
+      results.filter(result => result instanceof BookmarkNotInFailedState)
+    ).toHaveLength(1)
+    await vi.waitFor(async () => {
+      const updated = await findBookmarkById(bookmark.id)
+      expect(updated?.status).toBe('ready')
+    })
+    expect(scrappingService.scrapping).toHaveBeenCalledTimes(1)
+  })
+
+  it('should retry a bookmark that was left in processing by a restart', async () => {
+    const member = await makeMember()
+    const workspace = await makeWorkspace({ ownerId: member.id })
+    await makeMembership(workspace.id, member.id)
+    const bookmark = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: member.id,
+      status: 'processing',
+      updatedAt: new Date(Date.now() - 11 * 60 * 1000),
+    })
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
+
+    const result = await retryBookmark(
+      bookmark.id,
+      scrappingService,
+      embeddingService,
+      summarizeService
+    )
+
+    expect(result).toBeNull()
+  })
+
+  it('should not retry a bookmark that is still being processed', async () => {
+    const member = await makeMember()
+    const workspace = await makeWorkspace({ ownerId: member.id })
+    await makeMembership(workspace.id, member.id)
+    const bookmark = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: member.id,
+      status: 'processing',
+    })
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
+
+    const result = await retryBookmark(
+      bookmark.id,
+      scrappingService,
+      embeddingService,
+      summarizeService
+    )
+
+    expect(result).toBeInstanceOf(BookmarkNotInFailedState)
   })
 })

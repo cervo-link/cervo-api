@@ -13,7 +13,7 @@ describe('createWorkspaceIntegration', () => {
     const result = await createWorkspaceIntegration({
       workspaceId: workspace.id,
       provider: 'discord',
-      providerId: `guild-${Date.now()}`,
+      providerId: `guild-${randomUUID()}`,
     })
 
     expect(result).not.toBeInstanceOf(WorkspaceNotFound)

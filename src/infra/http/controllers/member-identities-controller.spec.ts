@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { faker } from '@faker-js/faker'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
@@ -22,7 +23,7 @@ vi.mock('@/infra/http/middlewares/session-auth', () => ({
 describe('createMemberIdentityController', () => {
   it('should link a platform identity to a member', async () => {
     const member = await makeMember()
-    const providerUserId = `discord-user-${Date.now()}`
+    const providerUserId = `discord-user-${randomUUID()}`
 
     const response = await app.inject({
       method: 'POST',
@@ -45,7 +46,7 @@ describe('createMemberIdentityController', () => {
       headers: { authorization: `Bearer ${API_KEY}` },
       payload: {
         provider: 'discord',
-        providerUserId: `discord-notfound-${Date.now()}`,
+        providerUserId: `discord-notfound-${randomUUID()}`,
       },
     })
 
@@ -55,7 +56,7 @@ describe('createMemberIdentityController', () => {
 
   it('should return 422 when identity already exists', async () => {
     const member = await makeMember()
-    const providerUserId = `discord-dup-${Date.now()}`
+    const providerUserId = `discord-dup-${randomUUID()}`
     await makeMemberPlatformIdentity({
       memberId: member.id,
       provider: 'discord',
@@ -83,7 +84,10 @@ describe('POST /members/me/identities', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/v1/members/me/identities',
-      payload: { provider: 'discord', providerUserId: `me-new-${Date.now()}` },
+      payload: {
+        provider: 'discord',
+        providerUserId: `me-new-${randomUUID()}`,
+      },
     })
 
     expect(response.statusCode).toBe(201)
@@ -95,7 +99,7 @@ describe('POST /members/me/identities', () => {
   it('should return 409 when identity is already linked to this member', async () => {
     const member = await makeMember()
     currentMember = member
-    const providerUserId = `me-dup-${Date.now()}`
+    const providerUserId = `me-dup-${randomUUID()}`
     await makeMemberPlatformIdentity({
       memberId: member.id,
       provider: 'discord',
@@ -117,7 +121,7 @@ describe('POST /members/me/identities', () => {
   it('should return 422 when identity is linked to a different real member', async () => {
     const real = await makeMember()
     const other = await makeMember({ userId: faker.string.uuid() })
-    const providerUserId = `me-other-real-${Date.now()}`
+    const providerUserId = `me-other-real-${randomUUID()}`
     await makeMemberPlatformIdentity({
       memberId: other.id,
       provider: 'discord',
@@ -144,7 +148,7 @@ describe('POST /members/me/identities', () => {
       username: null,
       userId: null,
     })
-    const providerUserId = `me-shadow-${Date.now()}`
+    const providerUserId = `me-shadow-${randomUUID()}`
     await makeMemberPlatformIdentity({
       memberId: shadow.id,
       provider: 'discord',
@@ -228,7 +232,7 @@ describe('GET /members/me/identities', () => {
 describe('findMemberByIdentityController', () => {
   it('should find a member by platform identity', async () => {
     const member = await makeMember()
-    const providerUserId = `discord-find-${Date.now()}`
+    const providerUserId = `discord-find-${randomUUID()}`
     await makeMemberPlatformIdentity({
       memberId: member.id,
       provider: 'discord',
@@ -254,7 +258,7 @@ describe('findMemberByIdentityController', () => {
       headers: { authorization: `Bearer ${API_KEY}` },
       query: {
         provider: 'discord',
-        providerUserId: `nonexistent-${Date.now()}`,
+        providerUserId: `nonexistent-${randomUUID()}`,
       },
     })
 

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { CannotCreateDuplicatedMember } from '@/domain/errors/cannot-create-duplicated-member'
 import { DomainError } from '@/domain/errors/domain-error'
@@ -115,7 +116,7 @@ describe('createMemberFromOAuth', () => {
   })
 
   it('should give the second member a different username when two emails share the local part', async () => {
-    const localPart = `shared_${Date.now()}`
+    const localPart = `shared_${randomUUID().replaceAll('-', '')}`
 
     const first = unwrapOrThrow(
       await createMemberFromOAuth({

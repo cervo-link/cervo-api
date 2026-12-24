@@ -1,4 +1,5 @@
 import assert from 'node:assert'
+import { randomUUID } from 'node:crypto'
 import { faker } from '@faker-js/faker'
 import { describe, expect, it } from 'vitest'
 import { DomainError } from '@/domain/errors/domain-error'
@@ -19,7 +20,7 @@ describe('linkMemberIdentity', () => {
     const result = await linkMemberIdentity({
       realMemberId: member.id,
       provider: 'discord',
-      providerUserId: `new-user-${Date.now()}`,
+      providerUserId: `new-user-${randomUUID()}`,
     })
 
     assert(!(result instanceof DomainError))
@@ -29,7 +30,7 @@ describe('linkMemberIdentity', () => {
 
   it('should return IdentityAlreadyLinked when identity is already linked to this member', async () => {
     const member = await makeMember()
-    const providerUserId = `already-linked-${Date.now()}`
+    const providerUserId = `already-linked-${randomUUID()}`
     await makeMemberPlatformIdentity({
       memberId: member.id,
       provider: 'discord',
@@ -48,7 +49,7 @@ describe('linkMemberIdentity', () => {
   it('should return IdentityLinkedToDifferentMember when identity belongs to a different real member', async () => {
     const real = await makeMember()
     const other = await makeMember({ userId: faker.string.uuid() })
-    const providerUserId = `other-real-${Date.now()}`
+    const providerUserId = `other-real-${randomUUID()}`
     await makeMemberPlatformIdentity({
       memberId: other.id,
       provider: 'discord',
@@ -68,7 +69,7 @@ describe('linkMemberIdentity', () => {
     const real = await makeMember()
     const shadow = await makeShadowMember()
     const workspace = await makeWorkspace({ ownerId: real.id })
-    const providerUserId = `shadow-user-${Date.now()}`
+    const providerUserId = `shadow-user-${randomUUID()}`
 
     await makeMemberPlatformIdentity({
       memberId: shadow.id,
@@ -99,7 +100,7 @@ describe('linkMemberIdentity', () => {
       userId: null,
     })
     const workspace = await makeWorkspace({ ownerId: real.id })
-    const providerUserId = `shadow-bm-${Date.now()}`
+    const providerUserId = `shadow-bm-${randomUUID()}`
 
     await makeMemberPlatformIdentity({
       memberId: shadow.id,

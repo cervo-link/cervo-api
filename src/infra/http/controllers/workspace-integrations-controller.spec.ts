@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Member } from '@/domain/entities/member'
@@ -28,7 +29,7 @@ describe('POST /workspaces/:workspaceId/integrations', () => {
       method: 'POST',
       url: `/integrations/v1/workspaces/${workspace.id}/integrations`,
       headers: { authorization: `Bearer ${API_KEY}` },
-      payload: { provider: 'discord', providerId: `guild-${Date.now()}` },
+      payload: { provider: 'discord', providerId: `guild-${randomUUID()}` },
     })
 
     expect(response.statusCode).toBe(201)
@@ -95,7 +96,7 @@ describe('POST /workspaces/:workspaceId/integrations', () => {
     const response = await app.inject({
       method: 'POST',
       url: `/api/v1/workspaces/${workspace.id}/integrations`,
-      payload: { provider: 'discord', providerId: `guild-${Date.now()}` },
+      payload: { provider: 'discord', providerId: `guild-${randomUUID()}` },
     })
 
     expect(response.statusCode).toBe(201)
@@ -113,7 +114,7 @@ describe('POST /workspaces/:workspaceId/integrations', () => {
     const response = await app.inject({
       method: 'POST',
       url: `/api/v1/workspaces/${workspace.id}/integrations`,
-      payload: { provider: 'discord', providerId: `guild-${Date.now()}` },
+      payload: { provider: 'discord', providerId: `guild-${randomUUID()}` },
     })
 
     expect(response.statusCode).toBe(403)

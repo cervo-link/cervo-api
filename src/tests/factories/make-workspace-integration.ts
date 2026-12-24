@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type {
   InsertWorkspaceIntegration,
   WorkspaceIntegration,
@@ -15,7 +16,7 @@ export function makeRawWorkspaceIntegration(
   return {
     workspaceId: overrides.workspaceId,
     provider: overrides.provider ?? 'discord',
-    providerId: overrides.providerId ?? `guild-${Date.now()}`,
+    providerId: overrides.providerId ?? `guild-${randomUUID()}`,
   }
 }
 

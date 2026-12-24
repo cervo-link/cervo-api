@@ -2,6 +2,7 @@ import {
   boolean,
   char,
   foreignKey,
+  index,
   pgTable,
   text,
   timestamp,
@@ -70,6 +71,7 @@ export const workspaceIntegrations = pgTable(
       t.provider,
       t.providerId
     ),
+    index('workspace_integration_idx').on(t.workspaceId),
   ]
 )
 
@@ -93,6 +95,7 @@ export const memberPlatformIdentities = pgTable(
       t.provider,
       t.providerUserId
     ),
+    index('member_identity_idx').on(t.memberId),
   ]
 )
 
@@ -120,6 +123,7 @@ export const memberships = pgTable(
       foreignColumns: [workspaces.id],
     }),
     unique('unique_member_workspace_idx').on(t.memberId, t.workspaceId),
+    index('workspace_membership_idx').on(t.workspaceId),
   ]
 )
 
@@ -153,6 +157,12 @@ export const bookmarks = pgTable(
       columns: [t.memberId],
       foreignColumns: [members.id],
     }),
+    // One row per link in a workspace. Its leading column also serves the
+    // workspace filter of the similarity search.
+    uniqueIndex('workspace_url_hash_bookmark_idx').on(
+      t.workspaceId,
+      t.urlHashId
+    ),
   ]
 )
 
@@ -186,6 +196,7 @@ export const workspaceInvites = pgTable(
       foreignColumns: [members.id],
     }),
     uniqueIndex('token_invite_idx').on(t.token),
+    index('workspace_invite_idx').on(t.workspaceId),
   ]
 )
 

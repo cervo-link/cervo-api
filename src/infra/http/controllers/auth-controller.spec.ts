@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { faker } from '@faker-js/faker'
 import { describe, expect, it } from 'vitest'
 import { findByEmail } from '@/infra/db/repositories/members-repository'
@@ -6,7 +7,7 @@ import app from '@/infra/http/app'
 // Better Auth normalises emails to lowercase before storing/returning them.
 // All test emails are lowercased at the source to match what the API returns.
 function uniqueEmail(): string {
-  return `${faker.string.alphanumeric(8)}-${Date.now()}@example.com`.toLowerCase()
+  return `${faker.string.alphanumeric(8)}-${randomUUID()}@example.com`.toLowerCase()
 }
 
 type SignUpBody = {
@@ -132,7 +133,7 @@ describe('authController (email + password)', () => {
         url: '/api/auth/sign-in/email',
         headers: { 'content-type': 'application/json' },
         payload: {
-          email: `notfound-${Date.now()}@example.com`,
+          email: `notfound-${randomUUID()}@example.com`,
           password: 'Password123!',
         },
       })

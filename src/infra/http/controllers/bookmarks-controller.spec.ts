@@ -137,6 +137,52 @@ describe('createBookmarkController', () => {
     })
   })
 
+  it.each([
+    'javascript:alert(1)',
+    'file:///etc/passwd',
+    'http://169.254.169.254/latest/meta-data',
+    'http://localhost:11434/api/tags',
+  ])('should refuse the url %s', async url => {
+    const member = await makeMember()
+    const workspace = await makeWorkspace()
+    await makeMembership(workspace.id, member.id, 'editor')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/integrations/v1/bookmarks',
+      headers: { authorization: `Bearer ${API_KEY}` },
+      payload: { workspaceId: workspace.id, memberId: member.id, url },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(mockScrappingService.scrapping).not.toHaveBeenCalled()
+  })
+
+  it('should answer 409 when the workspace already holds the link', async () => {
+    const member = await makeMember()
+    const workspace = await makeWorkspace()
+    await makeMembership(workspace.id, member.id, 'editor')
+    const save = () =>
+      app.inject({
+        method: 'POST',
+        url: '/integrations/v1/bookmarks',
+        headers: { authorization: `Bearer ${API_KEY}` },
+        payload: {
+          workspaceId: workspace.id,
+          memberId: member.id,
+          url: 'https://example.com/twice',
+        },
+      })
+
+    expect((await save()).statusCode).toBe(201)
+    const response = await save()
+
+    expect(response.statusCode).toBe(409)
+    expect(JSON.parse(response.body)).toEqual({
+      message: 'This link is already saved in this workspace',
+    })
+  })
+
   it('should be able to return error when url is not valid', async () => {
     const member = await makeMember()
     const workspace = await makeWorkspace()
@@ -155,7 +201,7 @@ describe('createBookmarkController', () => {
 
     expect(response.statusCode).toBe(400)
     expect(JSON.parse(response.body)).toEqual({
-      message: 'body/url URL must be a valid URL',
+      message: 'body/url URL must be a public http(s) address',
     })
   })
 })

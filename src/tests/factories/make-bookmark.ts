@@ -12,21 +12,17 @@ type Overrides = Partial<Omit<InsertBookmark, 'workspaceId' | 'memberId'>> & {
 }
 
 export function makeRawBookmark(overrides: Overrides): InsertBookmark {
-  const url = overrides.url || faker.internet.url()
-  const urlHashId = createHash('sha256').update(url).digest('hex')
+  const url = overrides.url ?? faker.internet.url()
 
   return {
-    workspaceId: overrides.workspaceId,
-    memberId: overrides.memberId,
+    status: 'ready',
+    title: faker.lorem.sentence(),
+    description: faker.lorem.paragraph(),
+    embedding: makeRawEmbedding(),
+    ...overrides,
     url,
-    urlHashId,
-    status: overrides.status || 'ready',
-    title: overrides.title || faker.lorem.sentence(),
-    description: overrides.description || faker.lorem.paragraph(),
-    embedding: overrides.embedding || makeRawEmbedding(),
-    visible: overrides.visible ?? true,
-    tags: overrides.tags ?? null,
-    failureReason: overrides.failureReason ?? null,
+    urlHashId:
+      overrides.urlHashId ?? createHash('sha256').update(url).digest('hex'),
   }
 }
 

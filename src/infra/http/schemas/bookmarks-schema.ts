@@ -13,16 +13,23 @@ export const bookmarkSourceSchema = z
 export const createBookmarkBodySchemaRequest = z.object({
   workspaceId: z.string().uuid('Workspace ID must be a valid UUID'),
   memberId: z.string().uuid('Member ID must be a valid UUID'),
-  url: z.string().url('URL must be a valid URL'),
+  // Public http(s) addresses only: the scrapers fetch this from our network.
+  url: z.httpUrl('URL must be a public http(s) address'),
   source: bookmarkSourceSchema.optional(),
 })
 
 export const createBookmarkBodySchemaResponse = {
   500: z.object({ message: z.string() }).describe('Failed to create bookmark'),
   400: z.object({ message: z.string() }).describe('Failed to create bookmark'),
+  403: z
+    .object({ message: z.string() })
+    .describe('The member cannot save links in this workspace'),
   404: z
     .object({ message: z.string() })
     .describe('Workspace or member not found'),
+  409: z
+    .object({ message: z.string() })
+    .describe('The workspace already holds this link'),
   201: z
     .object({ id: z.string(), status: z.string() })
     .describe('Bookmark submitted for processing'),

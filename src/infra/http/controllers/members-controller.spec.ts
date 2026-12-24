@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { faker } from '@faker-js/faker'
 import type { FastifyRequest } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
@@ -106,7 +107,7 @@ describe('MembersController', () => {
   describe('POST /members/resolve', () => {
     it('should return existing member when identity already exists', async () => {
       const member = await makeMember()
-      const providerUserId = `known-user-${Date.now()}`
+      const providerUserId = `known-user-${randomUUID()}`
       await app.inject({
         method: 'POST',
         url: '/integrations/v1/members/resolve',
@@ -135,7 +136,7 @@ describe('MembersController', () => {
     })
 
     it('should create a shadow member when provider user is unknown', async () => {
-      const providerUserId = `new-user-${Date.now()}`
+      const providerUserId = `new-user-${randomUUID()}`
 
       const response = await app.inject({
         method: 'POST',
@@ -155,7 +156,7 @@ describe('MembersController', () => {
     })
 
     it('should be idempotent — two calls return the same memberId', async () => {
-      const providerUserId = `idempotent-http-${Date.now()}`
+      const providerUserId = `idempotent-http-${randomUUID()}`
       const payload = {
         provider: 'discord',
         providerUserId,

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { DomainError } from '@/domain/errors/domain-error'
 import { FailedToGenerateEmbedding } from '@/domain/errors/failed-to-generate-embedding'
 import { FailedToScrap } from '@/domain/errors/failed-to-scrap'
 import { FailedToSummarize } from '@/domain/errors/failed-to-summarize'
@@ -93,7 +94,39 @@ describe('processBookmark', () => {
 
     const updated = await findBookmarkById(bookmark.id)
     expect(updated?.status).toBe('failed')
-    expect(updated?.failureReason).toBeDefined()
+    expect(updated?.failureReason).toBe(new FailedToScrap().message)
+  })
+
+  it('should set status to failed when an adapter throws', async () => {
+    const member = await makeMember()
+    const workspace = await makeWorkspace()
+    await makeMembership(workspace.id, member.id)
+    const bookmark = await makeSubmittedBookmark(workspace.id, member.id)
+
+    const scrappingService = {
+      scrapping: vi
+        .fn()
+        .mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5:11434')),
+    }
+    const embeddingService = { generateEmbedding: vi.fn() }
+    const summarizeService = {
+      summarize: vi.fn(),
+      generateTitle: vi.fn(),
+      generateTags: vi.fn(),
+      explain: vi.fn(),
+    }
+
+    const result = await processBookmark(
+      bookmark.id,
+      scrappingService,
+      embeddingService,
+      summarizeService
+    )
+
+    expect(result).toBeInstanceOf(DomainError)
+    const updated = await findBookmarkById(bookmark.id)
+    expect(updated?.status).toBe('failed')
+    expect(updated?.failureReason).toBe('Processing failed unexpectedly')
   })
 
   it('should set status to failed when summarize fails', async () => {
