@@ -6,6 +6,9 @@ export default defineConfig({
     globalSetup: './src/tests/global-setup.ts',
     // A random order exposes specs that depend on state left by another one.
     sequence: { shuffle: true },
+    // A sign-up hashes a password, which takes 2 to 3 s on the CI runner. A
+    // spec that signs up two users passed the default of 5 s there.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
