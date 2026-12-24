@@ -14,17 +14,19 @@ export async function insertWorkspaceWithOwnerWithTransaction(
   workspace: InsertWorkspace,
   ownerId: string
 ): Promise<Workspace[]> {
-  const created = await tx
-    .insert(schema.workspaces)
-    .values({ ...workspace, ownerId })
-    .returning()
-  const workspaceId = created[0]?.id
-  if (!workspaceId) return []
+  return withSpan('insert-workspace-with-owner-with-transaction', async () => {
+    const created = await tx
+      .insert(schema.workspaces)
+      .values({ ...workspace, ownerId })
+      .returning()
+    const workspaceId = created[0]?.id
+    if (!workspaceId) return []
 
-  await tx
-    .insert(schema.memberships)
-    .values({ memberId: ownerId, workspaceId, role: 'owner' })
-  return created
+    await tx
+      .insert(schema.memberships)
+      .values({ memberId: ownerId, workspaceId, role: 'owner' })
+    return created
+  })
 }
 
 // A workspace without its owner membership cannot be opened by anyone, so

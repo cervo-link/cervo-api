@@ -1,10 +1,6 @@
-import { BookmarkNotFound } from '@/domain/errors/bookmark-not-found'
 import { BookmarkNotInFailedState } from '@/domain/errors/bookmark-not-in-failed-state'
 import type { DomainError } from '@/domain/errors/domain-error'
-import {
-  claimBookmarkForRetry,
-  findBookmarkById,
-} from '@/infra/db/repositories/bookmark-repository'
+import { claimBookmarkForRetry } from '@/infra/db/repositories/bookmark-repository'
 import type { EmbeddingService } from '@/infra/ports/embedding'
 import type { ScrappingService } from '@/infra/ports/scrapping'
 import type { SummarizeService } from '@/infra/ports/summarize'
@@ -26,11 +22,9 @@ export async function retryBookmark(
       bookmarkId,
       new Date(Date.now() - STUCK_AFTER_MS)
     )
-    if (!claimed) {
-      // The row is read only to say why: missing, or not retryable.
-      const bookmark = await findBookmarkById(bookmarkId)
-      return bookmark ? new BookmarkNotInFailedState() : new BookmarkNotFound()
-    }
+    // Both callers have found the bookmark already, so a refused claim means
+    // it is not in a state that can be retried.
+    if (!claimed) return new BookmarkNotInFailedState()
 
     scheduleBookmarkProcessing(
       bookmarkId,

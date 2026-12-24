@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { BookmarkNotFound } from '@/domain/errors/bookmark-not-found'
 import { BookmarkNotInFailedState } from '@/domain/errors/bookmark-not-in-failed-state'
 import { DomainError } from '@/domain/errors/domain-error'
 import { db } from '@/infra/db'
@@ -30,7 +29,7 @@ function makeMockServices() {
 }
 
 describe('retryBookmark', () => {
-  it('should return BookmarkNotFound when bookmark does not exist', async () => {
+  it('should refuse a bookmark that does not exist', async () => {
     const { scrappingService, embeddingService, summarizeService } =
       makeMockServices()
 
@@ -41,7 +40,7 @@ describe('retryBookmark', () => {
       summarizeService
     )
 
-    expect(result).toBeInstanceOf(BookmarkNotFound)
+    expect(result).toBeInstanceOf(BookmarkNotInFailedState)
   })
 
   it('should return BookmarkNotInFailedState when bookmark is in submitted state', async () => {

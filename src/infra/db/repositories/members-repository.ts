@@ -120,6 +120,16 @@ export async function mergeMembersWithTransaction(
   shadowMemberId: string,
   realMemberId: string
 ): Promise<void> {
+  return withSpan('merge-members-with-transaction', () =>
+    mergeMembers(tx, shadowMemberId, realMemberId)
+  )
+}
+
+async function mergeMembers(
+  tx: Transaction,
+  shadowMemberId: string,
+  realMemberId: string
+): Promise<void> {
   const realRoles = new Map(
     (await membershipsOf(tx, realMemberId)).map(m => [m.workspaceId, m.role])
   )
@@ -176,7 +186,9 @@ export async function mergeMembersWithTransaction(
     .set({ memberId: realMemberId, updatedAt: new Date() })
     .where(eq(bookmarks.memberId, shadowMemberId))
 
-  // Delete shadow member's identities
+  // shortcut: every identity of the shadow member is deleted and the caller
+  // creates the linked one again, move the others to the real member when a
+  // shadow member can hold identities on two platforms
   await tx
     .delete(memberPlatformIdentities)
     .where(eq(memberPlatformIdentities.memberId, shadowMemberId))
