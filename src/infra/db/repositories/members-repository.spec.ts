@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { CannotCreateDuplicatedMember } from '@/domain/errors/cannot-create-duplicated-member'
+import { DomainError } from '@/domain/errors/domain-error'
 import { makeMember, makeRawMember } from '@/tests/factories/make-member'
+import { makeWorkspace } from '@/tests/factories/make-workspace'
+import { unwrapOrThrow } from '@/tests/factories/unwrap'
 import { executeTransaction } from '../utils/transactions'
 import {
   findByEmail,
@@ -9,8 +12,10 @@ import {
   findByUserId,
   insertMember,
   insertMemberWithTransaction,
+  insertMemberWithWorkspace,
   updateUserId,
 } from './members-repository'
+import { findByMemberId as findWorkspacesOf } from './workspaces-repository'
 
 describe('members-repository', () => {
   describe('insertMember', () => {
@@ -56,6 +61,42 @@ describe('members-repository', () => {
       expect(result).toEqual(
         expect.objectContaining({ email: raw.email, username: raw.username })
       )
+    })
+  })
+
+  describe('insertMemberWithWorkspace', () => {
+    const personal = {
+      name: 'Personal',
+      isPublic: false,
+      isPersonal: true,
+      active: true,
+    }
+
+    it('should create the member as the owner of the workspace', async () => {
+      const member = unwrapOrThrow(
+        await insertMemberWithWorkspace(makeRawMember(), personal)
+      )
+
+      const [workspace] = await findWorkspacesOf(member.id)
+      expect(workspace).toMatchObject({
+        ownerId: member.id,
+        isPersonal: true,
+        role: 'owner',
+      })
+    })
+
+    it('should leave no member behind when the workspace cannot be created', async () => {
+      const taken = await makeWorkspace()
+      const raw = makeRawMember()
+
+      // The workspace id is already in use, so the second insert fails.
+      const result = await insertMemberWithWorkspace(raw, {
+        ...personal,
+        id: taken.id,
+      })
+
+      expect(result).toBeInstanceOf(DomainError)
+      expect(await findByEmail(raw.email as string)).toBeNull()
     })
   })
 

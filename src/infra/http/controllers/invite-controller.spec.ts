@@ -144,6 +144,20 @@ describe('POST /api/v1/invites/:token/accept', () => {
     expect((await findByToken(invite.token))?.usedBy).toBe(guest.id)
   })
 
+  it('keeps the invite open when the member is already in the workspace', async () => {
+    const guest = await makeMember()
+    const { workspace, invite } = await makeInvite(guest.email ?? '', 'editor')
+    await makeMembership(workspace.id, guest.id, 'viewer')
+    currentMember = guest
+
+    const response = await accept(invite.token)
+
+    // Joining and spending the invite are one write: neither happened.
+    expect(response.statusCode).toBe(422)
+    expect(await findMembershipRole(workspace.id, guest.id)).toBe('viewer')
+    expect((await findByToken(invite.token))?.usedAt).toBeNull()
+  })
+
   it('matches the invited email without regard to case', async () => {
     const guest = await makeMember({
       email: `Guest.${randomUUID()}@Example.com`,
