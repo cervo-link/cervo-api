@@ -16,6 +16,7 @@ export default defineConfig({
         'src/infra/http/types.d.ts',
         // Entry points and wiring with no logic of their own
         'src/main.ts',
+        'src/infra/http/swagger/generate.ts',
         'src/infra/http/server.ts',
         'src/infra/telemetry/**',
         'src/infra/ports/**',

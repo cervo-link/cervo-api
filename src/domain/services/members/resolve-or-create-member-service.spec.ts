@@ -1,7 +1,9 @@
 import assert from 'node:assert'
 import { randomUUID } from 'node:crypto'
+import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { DomainError } from '@/domain/errors/domain-error'
+import { db } from '@/infra/db'
 import { findMemberByProviderIdentity } from '@/infra/db/repositories/member-platform-identities-repository'
 import { makeMember } from '@/tests/factories/make-member'
 import { makeMemberPlatformIdentity } from '@/tests/factories/make-member-platform-identity'
@@ -57,6 +59,28 @@ describe('resolveOrCreateMember', () => {
     )
     expect(identity).not.toBeNull()
     expect(identity?.id).toBe(result.id)
+  })
+
+  it('should give concurrent calls for a new user the same member', async () => {
+    // Open the connections first, so the calls below really overlap.
+    await Promise.all(
+      Array.from({ length: 8 }, () => db.execute(sql`select 1`))
+    )
+    const providerUserId = `concurrent-${randomUUID()}`
+    const resolve = () =>
+      resolveOrCreateMember({
+        provider: 'discord',
+        providerUserId,
+        displayName: 'Same Person',
+      })
+
+    const results = await Promise.all(Array.from({ length: 8 }, resolve))
+
+    const ids = results.map(result => {
+      assert(!(result instanceof DomainError))
+      return result.id
+    })
+    expect(new Set(ids).size).toBe(1)
   })
 
   it('should be idempotent — same providerUserId returns same memberId', async () => {

@@ -28,7 +28,18 @@ export async function resolveOrCreateMember(
 
     if (existing) return existing
 
-    return executeTransaction(tx => createMemberWithIdentity(tx, input))
+    try {
+      return await executeTransaction(tx => createMemberWithIdentity(tx, input))
+    } catch (error) {
+      // A failed query makes the whole transaction reject. The usual cause is
+      // a concurrent call that created the same identity first: use its member.
+      const winner = await findMemberByProviderIdentity(
+        input.provider,
+        input.providerUserId
+      )
+      if (winner) return winner
+      throw error
+    }
   })
 }
 
