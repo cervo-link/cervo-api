@@ -157,6 +157,25 @@ describe('createBookmarkController', () => {
     expect(response.statusCode).toBe(400)
   })
 
+  it.each([
+    'https://пример.рф/',
+    'https://my_site.example.com/',
+    'https://example.com./page',
+  ])('should accept the public url %s', async url => {
+    const member = await makeMember()
+    const workspace = await makeWorkspace()
+    await makeMembership(workspace.id, member.id, 'editor')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/integrations/v1/bookmarks',
+      headers: { authorization: `Bearer ${API_KEY}` },
+      payload: { workspaceId: workspace.id, memberId: member.id, url },
+    })
+
+    expect(response.statusCode).toBe(201)
+  })
+
   it('should answer 409 when the workspace already holds the link', async () => {
     const member = await makeMember()
     const workspace = await makeWorkspace()

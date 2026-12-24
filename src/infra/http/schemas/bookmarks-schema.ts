@@ -10,11 +10,21 @@ export const bookmarkSourceSchema = z
   .enum(['web', 'discord', 'raycast', 'api'])
   .default('web')
 
+// A DNS name of two or more labels whose last one is not a number: no
+// "localhost" and no IP literal. Tested against the parsed hostname, where an
+// international name is already punycode (xn--p1ai) and every IPv4 spelling
+// is dotted decimal.
+const PUBLIC_HOSTNAME = /^(?:[a-z0-9_-]+\.)+(?=[a-z0-9-]*[a-z])[a-z0-9-]+\.?$/
+
 export const createBookmarkBodySchemaRequest = z.object({
   workspaceId: z.string().uuid('Workspace ID must be a valid UUID'),
   memberId: z.string().uuid('Member ID must be a valid UUID'),
   // Public http(s) addresses only: the scrapers fetch this from our network.
-  url: z.httpUrl('URL must be a public http(s) address'),
+  url: z.url({
+    protocol: /^https?$/,
+    hostname: PUBLIC_HOSTNAME,
+    error: 'URL must be a public http(s) address',
+  }),
   source: bookmarkSourceSchema.optional(),
 })
 
