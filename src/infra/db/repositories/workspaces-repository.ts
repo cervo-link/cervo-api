@@ -9,18 +9,6 @@ import { handleInsertError } from '@/infra/db/utils/insert-with-error-handling'
 import type { Transaction } from '@/infra/db/utils/transactions'
 import { withSpan } from '@/infra/utils/with-span'
 
-export async function insertWorkspace(
-  workspace: InsertWorkspace
-): Promise<Workspace | DomainError> {
-  return withSpan('insert-workspace', () =>
-    handleInsertError(
-      () => db.insert(schema.workspaces).values(workspace).returning(),
-      CannotCreateWorkspaceAlreadyExists,
-      'Failed to insert workspace'
-    )
-  )
-}
-
 export async function insertWorkspaceWithOwnerWithTransaction(
   tx: Transaction,
   workspace: InsertWorkspace,

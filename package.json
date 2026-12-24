@@ -16,9 +16,6 @@
     "db:migrate": "bun run drizzle-kit migrate",
     "db:migrate:test": "bun run drizzle-kit migrate --env-file .env.test",
     "typecheck": "tsc --noEmit",
-    "lint": "biome lint src",
-    "lint:fix": "biome lint --write src",
-    "format": "biome format --write src",
     "check": "biome check --write .",
     "check:ci": "biome ci ."
   },

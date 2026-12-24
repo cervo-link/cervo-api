@@ -22,17 +22,14 @@ export async function retryBookmark(
   summarizeService: SummarizeService
 ): Promise<DomainError | null> {
   return withSpan('retry-bookmark', async () => {
-    const bookmark = await findBookmarkById(bookmarkId)
-    if (!bookmark) {
-      return new BookmarkNotFound()
-    }
-
     const claimed = await claimBookmarkForRetry(
       bookmarkId,
       new Date(Date.now() - STUCK_AFTER_MS)
     )
     if (!claimed) {
-      return new BookmarkNotInFailedState()
+      // The row is read only to say why: missing, or not retryable.
+      const bookmark = await findBookmarkById(bookmarkId)
+      return bookmark ? new BookmarkNotInFailedState() : new BookmarkNotFound()
     }
 
     scheduleBookmarkProcessing(

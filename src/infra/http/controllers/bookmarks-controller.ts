@@ -35,8 +35,8 @@ import {
 
 // Session callers act as themselves. Only API-key callers name the member
 // they act for, because the shared key carries no identity.
-function actingMemberId(request: FastifyRequest, claimedMemberId: string) {
-  return request.member?.id ?? claimedMemberId
+async function actingMember(request: FastifyRequest, claimedMemberId: string) {
+  return request.member ?? (await findMemberById(claimedMemberId))
 }
 
 // A bookmark outside the caller's workspaces is reported as missing.
@@ -60,7 +60,6 @@ export async function createBookmarkController(
   return withSpan('create-bookmark', async () => {
     const body = createBookmarkBodySchemaRequest.parse(request.body)
     const { workspaceId, url, source } = body
-    const memberId = actingMemberId(request, body.memberId)
 
     const workspace = await findWorkspaceById(workspaceId)
     if (!workspace) {
@@ -69,10 +68,11 @@ export async function createBookmarkController(
         .send({ message: new WorkspaceNotFound().message })
     }
 
-    const member = await findMemberById(memberId)
+    const member = await actingMember(request, body.memberId)
     if (!member) {
       return reply.status(404).send({ message: new MemberNotFound().message })
     }
+    const memberId = member.id
 
     const membership = await getMembership(workspaceId, memberId)
     if (membership instanceof DomainError)
@@ -126,7 +126,6 @@ export async function getBookmarksController(
   return withSpan('get-bookmarks', async () => {
     const query = getBookmarksQuerySchemaRequest.parse(request.query)
     const { workspaceId, text, limit } = query
-    const memberId = actingMemberId(request, query.memberId)
 
     const workspace = await findWorkspaceById(workspaceId)
     if (!workspace) {
@@ -135,10 +134,11 @@ export async function getBookmarksController(
         .send({ message: new WorkspaceNotFound().message })
     }
 
-    const member = await findMemberById(memberId)
+    const member = await actingMember(request, query.memberId)
     if (!member) {
       return reply.status(404).send({ message: new MemberNotFound().message })
     }
+    const memberId = member.id
 
     const role = await findMembershipRole(workspaceId, memberId)
     if (defineAbilitiesFor(role).cannot('read', 'Link')) {
