@@ -219,7 +219,7 @@ Interactive docs available at `/swagger` (development only).
 
 ### Bookmarks
 
-On `/api/v1` the member is the one behind the session cookie: a `memberId` in the request is ignored. Only `/integrations/v1` reads `memberId`, because the shared API key carries no identity.
+On `/api/v1` the member is the one behind the session cookie. Only `/integrations/v1` reads `memberId`, because the shared API key carries no identity. The field is validated on both prefixes (a UUID must be sent), and on `/api/v1` its value is ignored.
 
 **`POST /bookmarks`** — Submit a URL for processing
 
@@ -227,7 +227,7 @@ On `/api/v1` the member is the one behind the session cookie: a `memberId` in th
 // Request
 {
   "workspaceId": "uuid",
-  "memberId": "uuid",   // read on /integrations/v1 only
+  "memberId": "uuid",   // required; its value is read on /integrations/v1 only
   "url": "https://example.com/article",
   "source": "web"   // optional: "web" | "discord" | "raycast" | "api" (default: "web")
 }
@@ -236,8 +236,8 @@ On `/api/v1` the member is the one behind the session cookie: a `memberId` in th
 { "id": "uuid", "status": "submitted" }
 
 // 400 — the URL is not a public http(s) address
-// 403 — the member is not in the workspace, or is a viewer
-// 404 — workspace or member not found
+// 403 — the member is a viewer
+// 404 — workspace or member not found, or the member is not in the workspace
 { "message": "Workspace not found" }
 
 // 409 — the workspace already has this link (a failed one is processed again instead)
@@ -249,11 +249,13 @@ On `/api/v1` the member is the one behind the session cookie: a `memberId` in th
 | Param | Type | Required | Description |
 |---|---|---|---|
 | `workspaceId` | UUID | Yes | |
-| `memberId` | UUID | `/integrations/v1` only | Ignored on `/api/v1` |
+| `memberId` | UUID | Yes | Its value is ignored on `/api/v1` |
 | `text` | string | Yes | Natural language search query |
 | `limit` | number | No | 1–50, default 5 |
 
 Only returns results with cosine distance < 0.7 (semantically relevant matches). Returns an empty array if nothing is relevant.
+
+Answers 404 when the workspace or the member does not exist and 403 when the member is not in the workspace.
 
 **Personal workspace behaviour:** if the workspace has `isPersonal: true`, the search spans *all* workspaces the member belongs to — not just the given workspace. This lets a personal workspace act as a centralized view across every workspace the member has joined.
 
@@ -286,10 +288,10 @@ Only returns results with cosine distance < 0.7 (semantically relevant matches).
 // 200
 { "message": "Retry triggered" }
 
-// 404 — bookmark not found
+// 404 — bookmark not found, or the member is not in its workspace
 { "message": "Bookmark not found" }
 
-// 403 — the member is not in the workspace, or is a viewer
+// 403 — the member is a viewer
 
 // 409 — the bookmark is not failed, and has not been stuck in
 // "submitted" or "processing" for more than ten minutes
@@ -357,7 +359,7 @@ bookmarks
   memberId      UUID → members.id
   url           TEXT NOT NULL
   urlHashId     CHAR(64) NOT NULL    -- SHA-256 of URL
-  status        TEXT DEFAULT 'submitted'  -- submitted | ready | failed
+  status        TEXT DEFAULT 'submitted'  -- submitted | processing | ready | failed
   title         TEXT                 -- LLM-generated
   description   TEXT                 -- LLM-generated summary
   tags          TEXT[]               -- LLM-generated tags
@@ -448,7 +450,12 @@ Failed bookmarks can be retried via `POST /bookmarks/:id/retry`. So can a bookma
 
 Better Auth handles sign-in with email and password, Google, GitHub and Discord. On first sign-in a `member` record and its Personal workspace are created together.
 
-A signed-in member links a Discord account through the provider's sign-in (`linkSocial`). The link is finished only in the session that started it, and it moves the bookmarks the Discord identity saved through the bot to that member.
+A signed-in member links a Discord account through the provider's sign-in (`linkSocial`). The link is finished only in the browser that started it and in the session of the member who started it, and it moves the bookmarks the Discord identity saved through the bot to that member.
+
+Two limits to know:
+
+- **A link needs the API's cookies on the provider's redirect back to the API.** They arrive when the API and the web app share a site (`api.example.com` and `app.example.com`). On two different sites they arrive only in a browser that neither blocks nor partitions third-party cookies; in the others the link is refused with `link_session_mismatch`.
+- **Sign-in does not check the state cookie** (`account.skipStateCookieCheck` in `src/infra/auth.ts`). A sign-in callback address that was never used signs in whichever browser opens it, so someone can sign another person's browser into their own account. Linking is protected from this; sign-in is not. Remove the setting once sign-in is confirmed to work without it on the production addresses.
 
 The session cookie is accepted only from the origins in `FRONTEND_URL` and `TRUSTED_ORIGINS`.
 

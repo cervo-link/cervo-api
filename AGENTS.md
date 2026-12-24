@@ -85,7 +85,8 @@ Dependency flow: `routes → controllers → factories → services → reposito
 Better Auth (`src/infra/auth.ts`) handles `/api/auth/*`: email and password, and OAuth with Google, Discord and GitHub when their client id and secret are set.
 
 - `user.create.after` creates the member (and its personal workspace) or links an existing member with the same email.
-- `account.create.after` links the provider identity and merges the shadow member the bot created for that provider user.
+- `account.create.after` and `account.update.after` link the provider identity and merge the shadow member the bot created for that provider user. Better Auth updates the account row on every provider sign-in, so a link that failed is retried on the next one. The hook never throws: a throw would fail the sign-in.
+- A link callback (`/callback/:id` whose stored state has `link`) is finished only with the signed state cookie and the session of the user who started it (`requireLinkStarter`). Sign-in callbacks are not checked this way: `skipStateCookieCheck` is on.
 - OAuth callback: `{BETTER_AUTH_URL}/api/auth/callback/{google|discord|github}`.
 
 Two route namespaces:
