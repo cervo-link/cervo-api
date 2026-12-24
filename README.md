@@ -61,9 +61,10 @@ src/
 │   │   ├── schemas/       # Zod schemas for request/response validation
 │   │   ├── middlewares/   # sessionAuth, apiKeyAuth, requireAbility
 │   │   └── app.ts         # Fastify setup, Swagger UI, error handler
-│   ├── ports/             # TypeScript interfaces for all adapters
-│   └── lib/
-│       └── abilities.ts   # CASL ability definitions (viewer/editor/owner)
+│   └── ports/             # TypeScript interfaces for all adapters
+│
+├── lib/
+│   └── abilities.ts       # CASL ability definitions (viewer/editor/owner)
 │
 ├── tests/
 │   ├── global-setup.ts    # Spins up Testcontainer PostgreSQL + runs migrations
@@ -114,7 +115,7 @@ bun run db:migrate
 bun run dev
 ```
 
-Swagger UI is available at `http://localhost:8090/swagger` in development.
+Swagger UI is available at `http://localhost:8080/swagger` in development.
 
 ### Commands
 
@@ -218,13 +219,15 @@ Interactive docs available at `/swagger` (development only).
 
 ### Bookmarks
 
+On `/api/v1` the member is the one behind the session cookie: a `memberId` in the request is ignored. Only `/integrations/v1` reads `memberId`, because the shared API key carries no identity.
+
 **`POST /bookmarks`** — Submit a URL for processing
 
 ```json
 // Request
 {
   "workspaceId": "uuid",
-  "memberId": "uuid",
+  "memberId": "uuid",   // read on /integrations/v1 only
   "url": "https://example.com/article",
   "source": "web"   // optional: "web" | "discord" | "raycast" | "api" (default: "web")
 }
@@ -232,8 +235,13 @@ Interactive docs available at `/swagger` (development only).
 // 201 — returns immediately, processing happens in background
 { "id": "uuid", "status": "submitted" }
 
+// 400 — the URL is not a public http(s) address
+// 403 — the member is not in the workspace, or is a viewer
 // 404 — workspace or member not found
 { "message": "Workspace not found" }
+
+// 409 — the workspace already has this link (a failed one is processed again instead)
+{ "message": "This link is already saved in this workspace" }
 ```
 
 **`GET /bookmarks`** — Search bookmarks by natural language
@@ -241,7 +249,7 @@ Interactive docs available at `/swagger` (development only).
 | Param | Type | Required | Description |
 |---|---|---|---|
 | `workspaceId` | UUID | Yes | |
-| `memberId` | UUID | Yes | |
+| `memberId` | UUID | `/integrations/v1` only | Ignored on `/api/v1` |
 | `text` | string | Yes | Natural language search query |
 | `limit` | number | No | 1–50, default 5 |
 
@@ -281,7 +289,10 @@ Only returns results with cosine distance < 0.7 (semantically relevant matches).
 // 404 — bookmark not found
 { "message": "Bookmark not found" }
 
-// 409 — bookmark is not in failed state
+// 403 — the member is not in the workspace, or is a viewer
+
+// 409 — the bookmark is not failed, and has not been stuck in
+// "submitted" or "processing" for more than ten minutes
 { "message": "Bookmark is not in failed state" }
 ```
 
@@ -413,6 +424,8 @@ When a bookmark is created, the HTTP response returns immediately with `status: 
 ```
 [submitted]
     ↓
+[processing]
+    ↓
 scrape URL content (Firecrawl or ScrapingBee; X/Twitter uses oEmbed)
     ↓ fail → status: failed, failureReason set
 summarize content → description (OpenAI gpt-4o-mini)
@@ -427,13 +440,17 @@ embed description (OpenAI text-embedding-3-small, 1536 dims)
 **Critical steps** (scrape, summarize, embed): failure sets `status: failed` with a `failureReason`.
 **Non-critical steps** (title, tags): failure is silently ignored; bookmark still becomes `ready`.
 
-Failed bookmarks can be retried via `POST /bookmarks/:id/retry`.
+Failed bookmarks can be retried via `POST /bookmarks/:id/retry`. So can a bookmark that a restart left in `submitted` or `processing` for more than ten minutes.
 
 ---
 
 ## Authentication
 
-Better Auth handles OAuth sign-in (Google, GitHub). On first sign-in a `member` record is automatically created.
+Better Auth handles sign-in with email and password, Google, GitHub and Discord. On first sign-in a `member` record and its Personal workspace are created together.
+
+A signed-in member links a Discord account through the provider's sign-in (`linkSocial`). The link is finished only in the session that started it, and it moves the bookmarks the Discord identity saved through the bot to that member.
+
+The session cookie is accepted only from the origins in `FRONTEND_URL` and `TRUSTED_ORIGINS`.
 
 API key auth is used for machine-to-machine calls (bot integrations):
 
