@@ -452,10 +452,13 @@ Better Auth handles sign-in with email and password, Google, GitHub and Discord.
 
 A signed-in member links a Discord account through the provider's sign-in (`linkSocial`). The link is finished only in the browser that started it and in the session of the member who started it, and it moves the bookmarks the Discord identity saved through the bot to that member.
 
-Two limits to know:
+A provider sign-in does not join an existing user by email. When the email of the provider account already has a user and that provider account is not attached to it, the sign-in is refused with `account_not_linked`: an email is not verified at sign-up, so that user may belong to someone else. A signed-in member attaches a provider with `linkSocial`.
+
+Three limits to know:
 
 - **A link needs the API's cookies on the provider's redirect back to the API.** They arrive when the API and the web app share a site (`api.example.com` and `app.example.com`). On two different sites they arrive only in a browser that neither blocks nor partitions third-party cookies; in the others the link is refused with `link_session_mismatch`.
-- **Sign-in does not check the state cookie** (`account.skipStateCookieCheck` in `src/infra/auth.ts`). A sign-in callback address that was never used signs in whichever browser opens it, so someone can sign another person's browser into their own account. Linking is protected from this; sign-in is not. Remove the setting once sign-in is confirmed to work without it on the production addresses.
+- **A link has 10 minutes, and one browser finishes one link at a time.** The state cookie lasts as long as the state. Starting another link or sign-in in the same browser replaces the cookie, and the first one is then refused.
+- **Sign-in does not check the state cookie** (`account.skipStateCookieCheck` in `src/infra/auth.ts`). A sign-in callback address that was never used signs in whichever browser opens it, so someone can sign another person's browser into their own account. What that person then saves, and a Discord account they connect while in that session, goes to the other account: the link check stops a link that someone else started, not one the person starts inside a planted session. Remove the setting once sign-in is confirmed to work without it on the production addresses.
 
 The session cookie is accepted only from the origins in `FRONTEND_URL` and `TRUSTED_ORIGINS`.
 

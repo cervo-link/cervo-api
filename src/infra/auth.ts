@@ -47,7 +47,11 @@ const requireLinkStarter = createAuthMiddleware(async ctx => {
     { userId: link.userId, sameBrowser, sameUser },
     '[auth] refused to finish an account link'
   )
-  const target = new URL(errorURL ?? `${ctx.context.baseURL}/error`)
+  // The error address may be a path: Better Auth accepts one.
+  const target = new URL(
+    errorURL ?? `${ctx.context.baseURL}/error`,
+    ctx.context.baseURL
+  )
   target.searchParams.set('error', 'link_session_mismatch')
   throw ctx.redirect(target.toString())
 })
@@ -104,7 +108,9 @@ async function linkIdentityOf(account: ProviderAccount) {
 // Runs when Better Auth creates an account row and again when it updates
 // one, which it does on every sign-in with a provider. A throw here would
 // fail that sign-in, so it is logged: the next sign-in links the identity.
-async function linkProviderIdentity(account: ProviderAccount) {
+// There is no row when the update matched none.
+async function linkProviderIdentity(account: ProviderAccount | null) {
+  if (!account) return
   try {
     await linkIdentityOf(account)
   } catch (error) {
@@ -130,6 +136,9 @@ export const auth = betterAuth({
       sameSite: 'none',
       secure: true,
     },
+    // Better Auth keeps an OAuth state for 10 minutes and its cookie for 5.
+    // A link needs the cookie (requireLinkStarter), so it lives as long.
+    cookies: { state: { attributes: { maxAge: 600 } } },
   },
   database: drizzleAdapter(db, {
     provider: 'pg',
@@ -140,9 +149,16 @@ export const auth = betterAuth({
   },
   account: {
     skipStateCookieCheck: true,
-    // A signed-in user may connect a provider account registered under
-    // another email (for example Discord). The provider's sign-in proves it.
-    accountLinking: { allowDifferentEmails: true },
+    accountLinking: {
+      // A signed-in user may connect a provider account registered under
+      // another email (for example Discord). The provider's sign-in proves it.
+      allowDifferentEmails: true,
+      // An email is not verified at sign-up, so a user can hold an address
+      // that is not theirs. A provider sign-in with that address must not
+      // join that user: its owner would share the account with whoever
+      // registered first. A signed-in user connects a provider instead.
+      disableImplicitLinking: true,
+    },
   },
   socialProviders: {
     ...(ba.GOOGLE_CLIENT_ID &&

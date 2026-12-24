@@ -86,7 +86,8 @@ Better Auth (`src/infra/auth.ts`) handles `/api/auth/*`: email and password, and
 
 - `user.create.after` creates the member (and its personal workspace) or links an existing member with the same email.
 - `account.create.after` and `account.update.after` link the provider identity and merge the shadow member the bot created for that provider user. Better Auth updates the account row on every provider sign-in, so a link that failed is retried on the next one. The hook never throws: a throw would fail the sign-in.
-- A link callback (`/callback/:id` whose stored state has `link`) is finished only with the signed state cookie and the session of the user who started it (`requireLinkStarter`). Sign-in callbacks are not checked this way: `skipStateCookieCheck` is on.
+- A link callback (`/callback/:id` whose stored state has `link`) is finished only with the signed state cookie and the session of the user who started it (`requireLinkStarter`). Sign-in callbacks are not checked this way: `skipStateCookieCheck` is on, so a person can be signed in to someone else's account, and a link they start there passes the check.
+- A provider sign-in never joins an existing user by email (`disableImplicitLinking`): an email is not verified at sign-up. It answers `account_not_linked`. Only `linkSocial` attaches a provider account to a user.
 - OAuth callback: `{BETTER_AUTH_URL}/api/auth/callback/{google|discord|github}`.
 
 Two route namespaces:

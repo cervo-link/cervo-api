@@ -35,7 +35,10 @@ async function signUp() {
 
 // A signed-in person presses CONNECT in the web app. Returns the state the
 // provider sends back and the cookie that marks the browser that started.
-async function startAccountLink(sessionCookie: string) {
+async function startAccountLink(
+  sessionCookie: string,
+  errorCallbackURL = `${FRONTEND_URL}/account`
+) {
   const response = await auth.handler(
     new Request(`${BETTER_AUTH_URL}/api/auth/link-social`, {
       method: 'POST',
@@ -47,7 +50,7 @@ async function startAccountLink(sessionCookie: string) {
       body: JSON.stringify({
         provider: 'discord',
         callbackURL: `${FRONTEND_URL}/account`,
-        errorCallbackURL: `${FRONTEND_URL}/account`,
+        errorCallbackURL,
       }),
     })
   )
@@ -55,18 +58,41 @@ async function startAccountLink(sessionCookie: string) {
   return {
     state: new URL(url).searchParams.get('state') ?? '',
     stateCookie: cookiesOf(response.headers),
+    setCookie: response.headers.getSetCookie(),
   }
 }
 
-// The provider sends a browser back here with the cookies that browser holds.
-// Returns where it is sent next.
-async function finishAccountLink(state: string, ...cookies: string[]) {
+// A person presses a provider button on the sign-in page. Returns the state
+// the provider sends back.
+async function startSignIn() {
   const response = await auth.handler(
+    new Request(`${BETTER_AUTH_URL}/api/auth/sign-in/social`, {
+      method: 'POST',
+      headers: { origin: FRONTEND_URL, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'discord',
+        callbackURL: `${FRONTEND_URL}/callback`,
+        errorCallbackURL: `${FRONTEND_URL}/sign-in`,
+      }),
+    })
+  )
+  const { url } = (await response.json()) as { url: string }
+  return new URL(url).searchParams.get('state') ?? ''
+}
+
+// The provider sends a browser back here with the cookies that browser holds.
+function providerCallback(state: string, ...cookies: string[]) {
+  return auth.handler(
     new Request(
       `${BETTER_AUTH_URL}/api/auth/callback/discord?state=${state}&code=code`,
       { headers: { cookie: cookies.join('; ') } }
     )
   )
+}
+
+// Returns where the browser is sent after the callback.
+async function finishAccountLink(state: string, ...cookies: string[]) {
+  const response = await providerCallback(state, ...cookies)
   return new URL(response.headers.get('location') ?? '')
 }
 
@@ -142,6 +168,46 @@ describe('account link callback', () => {
     expectRefused(await finishAccountLink(link.state, cookie), discord)
   })
 
+  // A browser can hold a validly signed state cookie of its own: from a
+  // sign-in or a link it started itself.
+  it('refuses to finish a link with the state cookie of another link', async () => {
+    const discord = stubDiscord()
+    const { cookie } = await signUp()
+    const link = await startAccountLink(cookie)
+    const other = await startAccountLink(cookie)
+
+    expectRefused(
+      await finishAccountLink(link.state, cookie, other.stateCookie),
+      discord
+    )
+  })
+
+  it('sends a refused link to an error address given as a path', async () => {
+    stubDiscord()
+    const { cookie } = await signUp()
+    const link = await startAccountLink(cookie, '/somewhere')
+
+    const next = await finishAccountLink(link.state, link.stateCookie)
+
+    expect(next.origin + next.pathname).toBe(
+      `${new URL(BETTER_AUTH_URL).origin}/somewhere`
+    )
+    expect(next.searchParams.get('error')).toBe('link_session_mismatch')
+  })
+
+  // The state is kept for 10 minutes. A cookie that ends before it would
+  // refuse a person who took that long at the provider.
+  it('keeps the state cookie for as long as the state', async () => {
+    const { cookie } = await signUp()
+
+    const link = await startAccountLink(cookie)
+
+    const stateCookie = link.setCookie.find(value =>
+      value.split('=')[0]?.endsWith('.state')
+    )
+    expect(stateCookie).toMatch(/Max-Age=600\b/i)
+  })
+
   it('links the provider account and merges its shadow member for the user who started', async () => {
     const providerUserId = discordUserId()
     stubDiscord({ id: providerUserId })
@@ -183,7 +249,58 @@ describe('account link callback', () => {
   })
 })
 
+describe('provider sign-in callback', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  // skipStateCookieCheck is on: this is the behaviour the web app relies on.
+  it('signs a person in without the state cookie', async () => {
+    stubDiscord({ id: discordUserId() })
+    const state = await startSignIn()
+
+    const response = await providerCallback(state)
+
+    expect(response.headers.get('location')).toBe(`${FRONTEND_URL}/callback`)
+    expect(cookiesOf(response.headers)).toContain('session_token=')
+  })
+
+  // An address is not verified at sign-up, so anyone can hold a user with
+  // someone else's email. The owner of the address must not be signed in to
+  // that user, and their provider account must not be attached to it.
+  it('does not join a provider account to a user because the email is the same', async () => {
+    const providerUserId = discordUserId()
+    stubDiscord({ id: providerUserId })
+    await auth.api.signUpEmail({
+      body: {
+        name: 'Someone Else',
+        email: `${providerUserId}@example.com`,
+        password: randomUUID(),
+      },
+    })
+    const state = await startSignIn()
+
+    const response = await providerCallback(state)
+
+    const next = new URL(response.headers.get('location') ?? '')
+    expect(next.origin + next.pathname).toBe(`${FRONTEND_URL}/sign-in`)
+    expect(next.searchParams.get('error')).toBe('account_not_linked')
+    expect(cookiesOf(response.headers)).not.toContain('session_token=')
+    const { internalAdapter } = await auth.$context
+    expect(await internalAdapter.findAccount(providerUserId)).toBeNull()
+  })
+})
+
 describe('provider account hooks', () => {
+  // Better Auth runs the hook with no row when its update matched none.
+  it('does nothing when the updated account no longer exists', async () => {
+    const { internalAdapter } = await auth.$context
+
+    await expect(
+      internalAdapter.updateAccount(randomUUID(), { scope: 'identify' })
+    ).resolves.toBeNull()
+  })
+
   it('moves the identity of a shadow member to the member who signed in', async () => {
     const { user } = await signUp()
     const member = await findByUserId(user.id)
