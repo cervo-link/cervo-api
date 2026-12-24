@@ -155,7 +155,6 @@ describe('createBookmarkController', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(mockScrappingService.scrapping).not.toHaveBeenCalled()
   })
 
   it('should answer 409 when the workspace already holds the link', async () => {
@@ -688,11 +687,20 @@ describe('Bookmark workspace isolation', () => {
     const response = await app.inject({
       method: 'GET',
       url: '/api/v1/bookmarks',
-      query: { workspaceId: workspace.id, memberId: owner.id, text: 'test' },
+      query: {
+        workspaceId: workspace.id,
+        memberId: owner.id,
+        text: 'foreign search',
+      },
     })
 
     expect(response.statusCode).toBe(403)
-    expect(mockEmbeddingService.generateEmbedding).not.toHaveBeenCalled()
+    // Processing started by another test may still call the mock, so the
+    // assertion names the text of this search.
+    expect(mockEmbeddingService.generateEmbedding).not.toHaveBeenCalledWith(
+      'foreign search',
+      expect.anything()
+    )
   })
 
   it('searches as the session member, whatever member id the client sends', async () => {

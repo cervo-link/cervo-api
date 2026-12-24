@@ -68,10 +68,11 @@ export async function acceptInviteController(
   return withSpan('accept-invite-controller', async () => {
     const { token } = acceptInviteParamsSchemaRequest.parse(request.params)
 
+    // A member without an email matches no invite.
     const result = await acceptInvite(
       token,
       sessionMember(request).id,
-      sessionMember(request).email as string
+      sessionMember(request).email ?? ''
     )
 
     if (result instanceof DomainError) return replyWithError(reply, result)
