@@ -142,6 +142,13 @@ describe('createBookmarkController', () => {
     'file:///etc/passwd',
     'http://169.254.169.254/latest/meta-data',
     'http://localhost:11434/api/tags',
+    // Other spellings of a host inside our network.
+    'http://[::1]/',
+    'http://2130706433/',
+    'http://0x7f.1/',
+    'http://127.0.0.1./',
+    'http://localhost./',
+    'http://intranet/',
   ])('should refuse the url %s', async url => {
     const member = await makeMember()
     const workspace = await makeWorkspace()

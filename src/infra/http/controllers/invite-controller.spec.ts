@@ -152,7 +152,7 @@ describe('POST /api/v1/invites/:token/accept', () => {
 
     const response = await accept(invite.token)
 
-    // Joining and spending the invite are one write: neither happened.
+    // The join was refused, so the invite is still open.
     expect(response.statusCode).toBe(422)
     expect(await findMembershipRole(workspace.id, guest.id)).toBe('viewer')
     expect((await findByToken(invite.token))?.usedAt).toBeNull()
