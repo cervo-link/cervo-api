@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type {
   InsertMemberPlatformIdentity,
   MemberPlatformIdentity,
@@ -15,7 +16,7 @@ export function makeRawMemberPlatformIdentity(
   return {
     memberId: overrides.memberId,
     provider: overrides.provider ?? 'discord',
-    providerUserId: overrides.providerUserId ?? `user-${Date.now()}`,
+    providerUserId: overrides.providerUserId ?? `user-${randomUUID()}`,
   }
 }
 

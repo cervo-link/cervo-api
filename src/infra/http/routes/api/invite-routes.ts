@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
-import { sessionAuth } from '@/infra/http/middlewares/session-auth'
 import {
   acceptInviteController,
   getInviteController,
 } from '@/infra/http/controllers/invite-controller'
+import { sessionAuth } from '@/infra/http/middlewares/session-auth'
 import {
   acceptInviteParamsSchemaRequest,
   acceptInviteSchemaResponse,

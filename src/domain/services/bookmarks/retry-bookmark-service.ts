@@ -1,15 +1,15 @@
-import { BookmarkNotFound } from '@/domain/errors/bookmark-not-found'
 import { BookmarkNotInFailedState } from '@/domain/errors/bookmark-not-in-failed-state'
 import type { DomainError } from '@/domain/errors/domain-error'
-import {
-  findBookmarkById,
-  updateBookmark,
-} from '@/infra/db/repositories/bookmark-repository'
+import { claimBookmarkForRetry } from '@/infra/db/repositories/bookmark-repository'
 import type { EmbeddingService } from '@/infra/ports/embedding'
 import type { ScrappingService } from '@/infra/ports/scrapping'
 import type { SummarizeService } from '@/infra/ports/summarize'
 import { withSpan } from '@/infra/utils/with-span'
-import { processBookmark } from './process-bookmark-service'
+import { scheduleBookmarkProcessing } from './process-bookmark-service'
+
+// Every adapter call times out long before this, so an unfinished bookmark
+// this old was abandoned and can be processed again.
+const STUCK_AFTER_MS = 10 * 60 * 1000
 
 export async function retryBookmark(
   bookmarkId: string,
@@ -18,20 +18,20 @@ export async function retryBookmark(
   summarizeService: SummarizeService
 ): Promise<DomainError | null> {
   return withSpan('retry-bookmark', async () => {
-    const bookmark = await findBookmarkById(bookmarkId)
-    if (!bookmark) {
-      return new BookmarkNotFound()
-    }
+    const claimed = await claimBookmarkForRetry(
+      bookmarkId,
+      new Date(Date.now() - STUCK_AFTER_MS)
+    )
+    // Both callers have found the bookmark already, so a refused claim means
+    // it is not in a state that can be retried.
+    if (!claimed) return new BookmarkNotInFailedState()
 
-    if (bookmark.status !== 'failed') {
-      return new BookmarkNotInFailedState()
-    }
-
-    await updateBookmark(bookmarkId, { status: 'submitted', failureReason: null })
-
-    setImmediate(() => {
-      processBookmark(bookmarkId, scrappingService, embeddingService, summarizeService)
-    })
+    scheduleBookmarkProcessing(
+      bookmarkId,
+      scrappingService,
+      embeddingService,
+      summarizeService
+    )
 
     return null
   })

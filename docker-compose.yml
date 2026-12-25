@@ -1,11 +1,9 @@
 services:
   pg:
-    build:
-      context: .
-      dockerfile: pg.dockerfile
+    image: pgvector/pgvector:pg17
     container_name: cervo_pg
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5432:5432'
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
@@ -15,10 +13,6 @@ services:
     image: grafana/otel-lgtm
     container_name: cervo-grafana
     ports:
-      - 12345:3000
-      - 4317:4317
-      - 4318:4318
-
-  redis:
-    image: redis:alpine
-    container_name: cervo_redis
+      - 127.0.0.1:12345:3000
+      - 127.0.0.1:4317:4317
+      - 127.0.0.1:4318:4318

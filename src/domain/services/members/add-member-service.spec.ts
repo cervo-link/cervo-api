@@ -47,7 +47,6 @@ describe('AddMemberToWorkspaceService', () => {
   it('should throw an error if the member not exist', async () => {
     const fakeId = faker.string.uuid()
     const workspace = await makeWorkspace()
-    await makeMembership(workspace.id, fakeId)
 
     const result = await addMemberToWorkspace(fakeId, workspace.id)
 

@@ -8,9 +8,9 @@ import {
   insertMemberPlatformIdentity,
   insertMemberPlatformIdentityWithTransaction,
 } from '@/infra/db/repositories/member-platform-identities-repository'
+import { mergeMembersWithTransaction } from '@/infra/db/repositories/members-repository'
 import { executeTransaction } from '@/infra/db/utils/transactions'
 import { withSpan } from '@/infra/utils/with-span'
-import { mergeMembersInTransaction } from './merge-members-service'
 
 export type LinkMemberIdentityInput = {
   realMemberId: string
@@ -24,13 +24,24 @@ export async function linkMemberIdentity(
   return withSpan('link-member-identity', async () => {
     const { realMemberId, provider, providerUserId } = input
 
-    const linkedMember = await findMemberByProviderIdentity(provider, providerUserId)
+    const linkedMember = await findMemberByProviderIdentity(
+      provider,
+      providerUserId
+    )
 
     if (linkedMember) {
-      return handleExistingIdentity(linkedMember, { realMemberId, provider, providerUserId })
+      return handleExistingIdentity(linkedMember, {
+        realMemberId,
+        provider,
+        providerUserId,
+      })
     }
 
-    return insertMemberPlatformIdentity({ memberId: realMemberId, provider, providerUserId })
+    return insertMemberPlatformIdentity({
+      memberId: realMemberId,
+      provider,
+      providerUserId,
+    })
   })
 }
 
@@ -45,8 +56,7 @@ async function handleExistingIdentity(
 
   // Shadow member — merge into real member then create identity atomically
   return executeTransaction(async tx => {
-    const mergeError = await mergeMembersInTransaction(tx, linkedMember.id, realMemberId)
-    if (mergeError) return mergeError
+    await mergeMembersWithTransaction(tx, linkedMember.id, realMemberId)
 
     return insertMemberPlatformIdentityWithTransaction(tx, {
       memberId: realMemberId,

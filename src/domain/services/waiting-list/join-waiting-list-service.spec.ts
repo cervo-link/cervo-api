@@ -1,4 +1,5 @@
 import assert from 'node:assert'
+import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { DomainError } from '@/domain/errors/domain-error'
 import { makeWaitingListEntry } from '@/tests/factories/make-waiting-list-entry'
@@ -6,7 +7,7 @@ import { joinWaitingList } from './join-waiting-list-service'
 
 describe('joinWaitingList', () => {
   it('should add an email to the waiting list', async () => {
-    const email = `test-${Date.now()}@example.com`
+    const email = `test-${randomUUID()}@example.com`
 
     const result = await joinWaitingList({ email, allowPromoEmails: false })
 
@@ -20,7 +21,7 @@ describe('joinWaitingList', () => {
 
   it('should store allowPromoEmails as true when provided', async () => {
     const result = await joinWaitingList({
-      email: `promo-${Date.now()}@example.com`,
+      email: `promo-${randomUUID()}@example.com`,
       allowPromoEmails: true,
     })
 

@@ -91,10 +91,14 @@ const workspaceResponseSchema = z.object({
 })
 
 export const syncMemberResponseSchema = {
-  200: z.object({ member: memberResponseSchema }).describe('Member already exists'),
+  200: z
+    .object({ member: memberResponseSchema })
+    .describe('Member already exists'),
   201: z.object({ member: memberResponseSchema }).describe('Member created'),
   401: z.object({ message: z.string() }).describe('Unauthorized'),
-  422: z.object({ message: z.string() }).describe('Member already exists with different userId'),
+  422: z
+    .object({ message: z.string() })
+    .describe('Member already exists with different userId'),
   500: z.object({ message: z.string() }).describe('Failed to sync member'),
 }
 
@@ -104,9 +108,18 @@ export const linkMemberIdentityBodySchema = z.object({
 })
 
 export const linkMemberIdentityResponseSchema = {
-  201: z.object({ identity: identityResponseSchema }).describe('Identity linked'),
-  409: z.object({ message: z.string() }).describe('Identity already linked to this account'),
-  422: z.object({ message: z.string() }).describe('Identity linked to a different account'),
+  201: z
+    .object({ identity: identityResponseSchema })
+    .describe('Identity linked'),
+  403: z
+    .object({ message: z.string() })
+    .describe('The session user has not signed in with this provider account'),
+  409: z
+    .object({ message: z.string() })
+    .describe('Identity already linked to this account'),
+  422: z
+    .object({ message: z.string() })
+    .describe('Identity linked to a different account'),
   500: z.object({ message: z.string() }).describe('Failed to link identity'),
 }
 

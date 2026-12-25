@@ -1,12 +1,17 @@
 import { z } from 'zod'
 import type { Bookmark } from '@/domain/entities/bookmark'
+import { BookmarkAlreadyExists } from '@/domain/errors/bookmark-already-exists'
 import { DomainError } from '@/domain/errors/domain-error'
-import { insertBookmark } from '@/infra/db/repositories/bookmark-repository'
+import {
+  findBookmarkByUrlHash,
+  insertBookmark,
+} from '@/infra/db/repositories/bookmark-repository'
 import type { EmbeddingService } from '@/infra/ports/embedding'
 import type { ScrappingService } from '@/infra/ports/scrapping'
 import type { SummarizeService } from '@/infra/ports/summarize'
 import { withSpan } from '@/infra/utils/with-span'
-import { processBookmark } from './process-bookmark-service'
+import { scheduleBookmarkProcessing } from './process-bookmark-service'
+import { retryBookmark } from './retry-bookmark-service'
 
 export const insertBookmarkSchema = z.object({
   workspaceId: z.string(),
@@ -32,13 +37,35 @@ export async function createBookmark(
       status: 'submitted',
     })
 
+    if (result instanceof BookmarkAlreadyExists) {
+      const existing = await findBookmarkByUrlHash(
+        params.workspaceId,
+        urlHashId
+      )
+      if (!existing) return result
+
+      // Saving a link again is how a user retries one that failed.
+      const refused = await retryBookmark(
+        existing.id,
+        scrappingService,
+        embeddingService,
+        summarizeService
+      )
+      if (refused) return result
+
+      return { ...existing, status: 'submitted', failureReason: null }
+    }
+
     if (result instanceof DomainError) {
       return result
     }
 
-    setImmediate(() => {
-      processBookmark(result.id, scrappingService, embeddingService, summarizeService)
-    })
+    scheduleBookmarkProcessing(
+      result.id,
+      scrappingService,
+      embeddingService,
+      summarizeService
+    )
 
     return result
   })

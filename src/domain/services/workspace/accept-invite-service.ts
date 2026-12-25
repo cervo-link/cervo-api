@@ -1,13 +1,12 @@
 import type { Membership } from '@/domain/entities/membership'
-import { DomainError } from '@/domain/errors/domain-error'
+import type { DomainError } from '@/domain/errors/domain-error'
 import { InviteAlreadyUsed } from '@/domain/errors/invite-already-used'
 import { InviteEmailMismatch } from '@/domain/errors/invite-email-mismatch'
 import { InviteExpired } from '@/domain/errors/invite-expired'
 import { InviteNotFound } from '@/domain/errors/invite-not-found'
-import { insertMembership } from '@/infra/db/repositories/membership-repository'
 import {
   findByToken,
-  markInviteAsUsed,
+  insertMembershipFromInvite,
 } from '@/infra/db/repositories/workspace-invites-repository'
 import { withSpan } from '@/infra/utils/with-span'
 
@@ -27,16 +26,9 @@ export async function acceptInvite(
       return new InviteEmailMismatch()
     }
 
-    const membership = await insertMembership({
-      memberId,
-      workspaceId: invite.workspaceId,
-      role: invite.role,
-    })
-
-    if (membership instanceof DomainError) return membership
-
-    await markInviteAsUsed(token, memberId)
-
-    return membership
+    return insertMembershipFromInvite(
+      { memberId, workspaceId: invite.workspaceId, role: invite.role },
+      token
+    )
   })
 }

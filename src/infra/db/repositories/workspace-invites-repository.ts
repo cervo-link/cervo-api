@@ -1,11 +1,20 @@
 import { eq } from 'drizzle-orm'
+import type { InsertMembership, Membership } from '@/domain/entities/membership'
 import type {
   InsertWorkspaceInvite,
   WorkspaceInvite,
 } from '@/domain/entities/workspace-invite'
-import { withSpan } from '@/infra/utils/with-span'
+import { CannotCreateMembershipAlreadyExists } from '@/domain/errors/cannot-create-membership-already-exists'
+import type { DomainError } from '@/domain/errors/domain-error'
 import { db } from '@/infra/db'
-import { members, workspaceInvites, workspaces } from '@/infra/db/schema'
+import {
+  members,
+  memberships,
+  workspaceInvites,
+  workspaces,
+} from '@/infra/db/schema'
+import { handleInsertError } from '@/infra/db/utils/insert-with-error-handling'
+import { withSpan } from '@/infra/utils/with-span'
 
 export async function insertWorkspaceInvite(
   invite: InsertWorkspaceInvite
@@ -15,6 +24,7 @@ export async function insertWorkspaceInvite(
       .insert(workspaceInvites)
       .values(invite)
       .returning()
+    if (!result) throw new Error('Workspace invite was not created')
     return result
   })
 }
@@ -52,26 +62,35 @@ export async function findInviteInfoByToken(
         usedAt: workspaceInvites.usedAt,
       })
       .from(workspaceInvites)
-      .innerJoin(
-        workspaces,
-        eq(workspaceInvites.workspaceId, workspaces.id)
-      )
+      .innerJoin(workspaces, eq(workspaceInvites.workspaceId, workspaces.id))
       .innerJoin(members, eq(workspaceInvites.createdBy, members.id))
       .where(eq(workspaceInvites.token, token))
     return result ?? null
   })
 }
 
-export async function markInviteAsUsed(
-  token: string,
-  usedBy: string
-): Promise<WorkspaceInvite | null> {
-  return withSpan('mark-invite-as-used', async () => {
-    const [result] = await db
-      .update(workspaceInvites)
-      .set({ usedAt: new Date(), usedBy })
-      .where(eq(workspaceInvites.token, token))
-      .returning()
-    return result ?? null
-  })
+// Joining and spending the invite succeed or fail together: a spent invite
+// without its membership cannot be repaired by trying again.
+export async function insertMembershipFromInvite(
+  membership: InsertMembership,
+  token: string
+): Promise<Membership | DomainError> {
+  return withSpan('insert-membership-from-invite', () =>
+    handleInsertError(
+      () =>
+        db.transaction(async tx => {
+          const created = await tx
+            .insert(memberships)
+            .values(membership)
+            .returning()
+          await tx
+            .update(workspaceInvites)
+            .set({ usedAt: new Date(), usedBy: membership.memberId })
+            .where(eq(workspaceInvites.token, token))
+          return created
+        }),
+      CannotCreateMembershipAlreadyExists,
+      'Failed to insert membership'
+    )
+  )
 }

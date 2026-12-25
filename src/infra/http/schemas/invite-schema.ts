@@ -11,15 +11,9 @@ export const createInviteBodySchemaRequest = z.object({
 })
 
 export const createInviteSchemaResponse = {
-  500: z
-    .object({ message: z.string() })
-    .describe('Internal error'),
-  404: z
-    .object({ message: z.string() })
-    .describe('Workspace not found'),
-  403: z
-    .object({ message: z.string() })
-    .describe('Forbidden'),
+  500: z.object({ message: z.string() }).describe('Internal error'),
+  404: z.object({ message: z.string() }).describe('Workspace not found'),
+  403: z.object({ message: z.string() }).describe('Forbidden'),
   201: z
     .object({
       token: z.string(),
@@ -34,12 +28,8 @@ export const getInviteParamsSchemaRequest = z.object({
 })
 
 export const getInviteSchemaResponse = {
-  500: z
-    .object({ message: z.string() })
-    .describe('Internal error'),
-  404: z
-    .object({ message: z.string() })
-    .describe('Invite not found'),
+  500: z.object({ message: z.string() }).describe('Internal error'),
+  404: z.object({ message: z.string() }).describe('Invite not found'),
   200: z
     .object({
       workspaceName: z.string(),
@@ -56,12 +46,8 @@ export const acceptInviteParamsSchemaRequest = z.object({
 })
 
 export const acceptInviteSchemaResponse = {
-  500: z
-    .object({ message: z.string() })
-    .describe('Internal error'),
-  404: z
-    .object({ message: z.string() })
-    .describe('Invite not found'),
+  500: z.object({ message: z.string() }).describe('Internal error'),
+  404: z.object({ message: z.string() }).describe('Invite not found'),
   403: z
     .object({ message: z.string() })
     .describe('Email mismatch or forbidden'),

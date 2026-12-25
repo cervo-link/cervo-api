@@ -81,14 +81,13 @@ describe('API Key Authentication Middleware - Integration', () => {
     expect(JSON.parse(response.body)).toEqual({ message: 'Access granted' })
   })
 
-  it('should allow access with valid API key in query parameter', async () => {
+  it('should deny access when the API key is sent in the query string', async () => {
     const response = await app.inject({
       method: 'GET',
       url: `/protected?api_key=${mockApiKey}`,
     })
 
-    expect(response.statusCode).toBe(200)
-    expect(JSON.parse(response.body)).toEqual({ message: 'Access granted' })
+    expect(response.statusCode).toBe(401)
   })
 
   it('should deny access with invalid API key', async () => {

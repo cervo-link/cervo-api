@@ -38,7 +38,9 @@ const integrationSchema = z.object({
 })
 
 export const addWorkspaceIntegrationResponseSchema = {
-  201: z.object({ integration: integrationSchema }).describe('Integration added'),
+  201: z
+    .object({ integration: integrationSchema })
+    .describe('Integration added'),
   403: z.object({ message: z.string() }).describe('Forbidden'),
   404: z.object({ message: z.string() }).describe('Workspace not found'),
   422: z.object({ message: z.string() }).describe('Integration already exists'),
@@ -92,6 +94,8 @@ export const patchIntegrationByProviderBodySchema = z.object({
 })
 
 export const patchIntegrationByProviderResponseSchema = {
-  200: z.object({ integration: integrationSchema }).describe('Integration updated'),
+  200: z
+    .object({ integration: integrationSchema })
+    .describe('Integration updated'),
   404: z.object({ message: z.string() }).describe('Integration not found'),
 }

@@ -7,6 +7,7 @@ import {
   getBookmarksController,
   retryBookmarkController,
 } from '@/infra/http/controllers/bookmarks-controller'
+import { sessionAuth } from '@/infra/http/middlewares/session-auth'
 import {
   createBookmarkBodySchemaRequest,
   createBookmarkBodySchemaResponse,
@@ -19,7 +20,6 @@ import {
   retryBookmarkParamsSchema,
   retryBookmarkResponseSchema,
 } from '@/infra/http/schemas/bookmarks-schema'
-import { sessionAuth } from '@/infra/http/middlewares/session-auth'
 
 export async function apiBookmarksRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().route({

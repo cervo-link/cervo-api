@@ -1,10 +1,17 @@
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { DomainError } from '@/domain/errors/domain-error'
+import { MemberNotFound } from '@/domain/errors/member-not-found'
+import { db } from '@/infra/db'
+import { findMembershipRole } from '@/infra/db/repositories/membership-repository'
+import { workspaces } from '@/infra/db/schema'
 import { makeMember } from '@/tests/factories/make-member'
 import {
   makeRawWorkspace,
   makeWorkspace,
 } from '@/tests/factories/make-workspace'
+import { unwrapOrThrow } from '@/tests/factories/unwrap'
 import { createWorkspace } from './create-workspace-service'
 
 describe('createWorkspace', () => {
@@ -12,9 +19,25 @@ describe('createWorkspace', () => {
     const owner = await makeMember()
     const workspace = makeRawWorkspace({ ownerId: owner.id })
 
-    const result = await createWorkspace(workspace)
+    const result = unwrapOrThrow(await createWorkspace(workspace))
 
-    expect(result).toBeDefined()
+    expect(result.ownerId).toBe(owner.id)
+    expect(await findMembershipRole(result.id, owner.id)).toBe('owner')
+  })
+
+  it('should not create a workspace for an owner that does not exist', async () => {
+    const name = `orphan-${randomUUID()}`
+
+    const result = await createWorkspace(
+      makeRawWorkspace({ ownerId: randomUUID(), name })
+    )
+
+    expect(result).toBeInstanceOf(MemberNotFound)
+    const rows = await db
+      .select()
+      .from(workspaces)
+      .where(eq(workspaces.name, name))
+    expect(rows).toEqual([])
   })
 
   it('should create two workspaces for different owners', async () => {
@@ -26,7 +49,7 @@ describe('createWorkspace', () => {
       makeRawWorkspace({ ownerId: owner2.id })
     )
 
-    expect(result).toBeDefined()
+    expect(unwrapOrThrow(result).ownerId).toBe(owner2.id)
   })
 
   it('should return DomainError when ownerId is null', async () => {

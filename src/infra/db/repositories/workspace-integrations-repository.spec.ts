@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { IntegrationAlreadyExists } from '@/domain/errors/integration-already-exists'
 import { makeWorkspace } from '@/tests/factories/make-workspace'
@@ -16,7 +17,7 @@ describe('workspace-integrations-repository', () => {
       const result = await insertWorkspaceIntegration({
         workspaceId: workspace.id,
         provider: 'discord',
-        providerId: `guild-${Date.now()}`,
+        providerId: `guild-${randomUUID()}`,
       })
 
       expect(result).toEqual(
@@ -30,7 +31,9 @@ describe('workspace-integrations-repository', () => {
 
     it('should return IntegrationAlreadyExists on duplicate provider+providerId', async () => {
       const workspace = await makeWorkspace()
-      const existing = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+      const existing = await makeWorkspaceIntegration({
+        workspaceId: workspace.id,
+      })
 
       const result = await insertWorkspaceIntegration({
         workspaceId: workspace.id,
@@ -45,7 +48,9 @@ describe('workspace-integrations-repository', () => {
   describe('updateIntegrationProviderName', () => {
     it('should update and return the integration with the new name', async () => {
       const workspace = await makeWorkspace()
-      const integration = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+      const integration = await makeWorkspaceIntegration({
+        workspaceId: workspace.id,
+      })
 
       const result = await updateIntegrationProviderName(
         integration.provider,
@@ -54,12 +59,19 @@ describe('workspace-integrations-repository', () => {
       )
 
       expect(result).toEqual(
-        expect.objectContaining({ id: integration.id, providerName: 'My Server' })
+        expect.objectContaining({
+          id: integration.id,
+          providerName: 'My Server',
+        })
       )
     })
 
     it('should return null when integration does not exist', async () => {
-      const result = await updateIntegrationProviderName('discord', 'nonexistent', 'Name')
+      const result = await updateIntegrationProviderName(
+        'discord',
+        'nonexistent',
+        'Name'
+      )
       expect(result).toBeNull()
     })
   })
@@ -67,20 +79,23 @@ describe('workspace-integrations-repository', () => {
   describe('findWorkspaceByIntegration', () => {
     it('should return the workspace when integration exists', async () => {
       const workspace = await makeWorkspace()
-      const integration = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+      const integration = await makeWorkspaceIntegration({
+        workspaceId: workspace.id,
+      })
 
       const result = await findWorkspaceByIntegration(
         integration.provider,
         integration.providerId
       )
 
-      expect(result).toEqual(
-        expect.objectContaining({ id: workspace.id })
-      )
+      expect(result).toEqual(expect.objectContaining({ id: workspace.id }))
     })
 
     it('should return null when integration does not exist', async () => {
-      const result = await findWorkspaceByIntegration('discord', 'nonexistent-guild')
+      const result = await findWorkspaceByIntegration(
+        'discord',
+        'nonexistent-guild'
+      )
 
       expect(result).toBeNull()
     })

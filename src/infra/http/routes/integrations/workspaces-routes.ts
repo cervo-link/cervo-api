@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
-import { apiKeyAuth } from '@/infra/http/middlewares/api-key-auth'
 import {
   createWorkspaceController,
   getWorkspacesByMemberController,
 } from '@/infra/http/controllers/workspace-controller'
+import { apiKeyAuth } from '@/infra/http/middlewares/api-key-auth'
 import {
   createWorkspaceBodySchemaRequest,
   createWorkspaceBodySchemaResponse,

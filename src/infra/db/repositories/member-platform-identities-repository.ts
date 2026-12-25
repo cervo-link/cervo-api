@@ -17,7 +17,8 @@ export async function insertMemberPlatformIdentity(
 ): Promise<MemberPlatformIdentity | DomainError> {
   return withSpan('insert-member-platform-identity', () =>
     handleInsertError(
-      () => db.insert(schema.memberPlatformIdentities).values(params).returning(),
+      () =>
+        db.insert(schema.memberPlatformIdentities).values(params).returning(),
       IdentityAlreadyExists,
       'Failed to insert member platform identity'
     )
@@ -30,7 +31,8 @@ export async function insertMemberPlatformIdentityWithTransaction(
 ): Promise<MemberPlatformIdentity | DomainError> {
   return withSpan('insert-member-platform-identity-with-transaction', () =>
     handleInsertError(
-      () => tx.insert(schema.memberPlatformIdentities).values(params).returning(),
+      () =>
+        tx.insert(schema.memberPlatformIdentities).values(params).returning(),
       IdentityAlreadyExists,
       'Failed to insert member platform identity'
     )

@@ -1,7 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
-import { sessionAuth } from '@/infra/http/middlewares/session-auth'
-import { requireAbility } from '@/infra/http/middlewares/workspace-role-auth'
+import { createInviteController } from '@/infra/http/controllers/invite-controller'
 import {
   changeMemberRoleController,
   createWorkspaceController,
@@ -13,7 +12,13 @@ import {
   removeMemberController,
   updateWorkspaceController,
 } from '@/infra/http/controllers/workspace-controller'
-import { createInviteController } from '@/infra/http/controllers/invite-controller'
+import { sessionAuth } from '@/infra/http/middlewares/session-auth'
+import { requireAbility } from '@/infra/http/middlewares/workspace-role-auth'
+import {
+  createInviteBodySchemaRequest,
+  createInviteParamsSchemaRequest,
+  createInviteSchemaResponse,
+} from '@/infra/http/schemas/invite-schema'
 import {
   changeMemberRoleBodySchemaRequest,
   changeMemberRoleParamsSchemaRequest,
@@ -36,11 +41,6 @@ import {
   updateWorkspaceParamsSchemaRequest,
   updateWorkspaceSchemaResponse,
 } from '@/infra/http/schemas/workspaces-schema'
-import {
-  createInviteBodySchemaRequest,
-  createInviteParamsSchemaRequest,
-  createInviteSchemaResponse,
-} from '@/infra/http/schemas/invite-schema'
 
 export async function apiWorkspacesRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().route({

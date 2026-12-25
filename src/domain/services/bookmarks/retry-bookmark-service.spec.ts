@@ -1,21 +1,24 @@
+import { sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { BookmarkNotFound } from '@/domain/errors/bookmark-not-found'
 import { BookmarkNotInFailedState } from '@/domain/errors/bookmark-not-in-failed-state'
 import { DomainError } from '@/domain/errors/domain-error'
-import {
-  findBookmarkById,
-} from '@/infra/db/repositories/bookmark-repository'
+import { db } from '@/infra/db'
+import { findBookmarkById } from '@/infra/db/repositories/bookmark-repository'
+import { makeBookmark } from '@/tests/factories/make-bookmark'
 import { makeRawEmbedding } from '@/tests/factories/make-embedding'
 import { makeMember } from '@/tests/factories/make-member'
-import { makeBookmark } from '@/tests/factories/make-bookmark'
 import { makeMembership } from '@/tests/factories/make-membership'
 import { makeWorkspace } from '@/tests/factories/make-workspace'
 import { retryBookmark } from './retry-bookmark-service'
 
 function makeMockServices() {
   return {
-    scrappingService: { scrapping: vi.fn().mockResolvedValue('scraped content') },
-    embeddingService: { generateEmbedding: vi.fn().mockResolvedValue(makeRawEmbedding()) },
+    scrappingService: {
+      scrapping: vi.fn().mockResolvedValue('scraped content'),
+    },
+    embeddingService: {
+      generateEmbedding: vi.fn().mockResolvedValue(makeRawEmbedding()),
+    },
     summarizeService: {
       summarize: vi.fn().mockResolvedValue('summary'),
       generateTitle: vi.fn().mockResolvedValue('Title'),
@@ -26,8 +29,9 @@ function makeMockServices() {
 }
 
 describe('retryBookmark', () => {
-  it('should return BookmarkNotFound when bookmark does not exist', async () => {
-    const { scrappingService, embeddingService, summarizeService } = makeMockServices()
+  it('should refuse a bookmark that does not exist', async () => {
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
 
     const result = await retryBookmark(
       '00000000-0000-0000-0000-000000000000',
@@ -36,15 +40,20 @@ describe('retryBookmark', () => {
       summarizeService
     )
 
-    expect(result).toBeInstanceOf(BookmarkNotFound)
+    expect(result).toBeInstanceOf(BookmarkNotInFailedState)
   })
 
   it('should return BookmarkNotInFailedState when bookmark is in submitted state', async () => {
     const member = await makeMember()
     const workspace = await makeWorkspace({ ownerId: member.id })
     await makeMembership(workspace.id, member.id)
-    const bookmark = await makeBookmark({ workspaceId: workspace.id, memberId: member.id, status: 'submitted' })
-    const { scrappingService, embeddingService, summarizeService } = makeMockServices()
+    const bookmark = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: member.id,
+      status: 'submitted',
+    })
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
 
     const result = await retryBookmark(
       bookmark.id,
@@ -60,8 +69,13 @@ describe('retryBookmark', () => {
     const member = await makeMember()
     const workspace = await makeWorkspace({ ownerId: member.id })
     await makeMembership(workspace.id, member.id)
-    const bookmark = await makeBookmark({ workspaceId: workspace.id, memberId: member.id, status: 'ready' })
-    const { scrappingService, embeddingService, summarizeService } = makeMockServices()
+    const bookmark = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: member.id,
+      status: 'ready',
+    })
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
 
     const result = await retryBookmark(
       bookmark.id,
@@ -83,7 +97,8 @@ describe('retryBookmark', () => {
       status: 'failed',
       failureReason: 'scraping failed',
     })
-    const { scrappingService, embeddingService, summarizeService } = makeMockServices()
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
 
     const result = await retryBookmark(
       bookmark.id,
@@ -110,15 +125,103 @@ describe('retryBookmark', () => {
       status: 'failed',
       failureReason: 'scraping failed',
     })
-    const { scrappingService, embeddingService, summarizeService } = makeMockServices()
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
 
-    await retryBookmark(bookmark.id, scrappingService, embeddingService, summarizeService)
+    await retryBookmark(
+      bookmark.id,
+      scrappingService,
+      embeddingService,
+      summarizeService
+    )
 
-    // Let the setImmediate fire and wait for all async DB operations to complete
-    await new Promise(resolve => setImmediate(resolve))
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await vi.waitFor(async () => {
+      const updated = await findBookmarkById(bookmark.id)
+      expect(updated?.status).toBe('ready')
+    })
+  })
 
-    const updated = await findBookmarkById(bookmark.id)
-    expect(updated?.status).toBe('ready')
+  it('should let only one of two concurrent retries start processing', async () => {
+    const member = await makeMember()
+    const workspace = await makeWorkspace({ ownerId: member.id })
+    await makeMembership(workspace.id, member.id)
+    const bookmark = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: member.id,
+      status: 'failed',
+      failureReason: 'scraping failed',
+    })
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
+    const retry = () =>
+      retryBookmark(
+        bookmark.id,
+        scrappingService,
+        embeddingService,
+        summarizeService
+      )
+
+    // Open two connections first, so the calls below really overlap.
+    await Promise.all([db.execute(sql`select 1`), db.execute(sql`select 1`)])
+
+    const results = await Promise.all([retry(), retry()])
+
+    expect(results.filter(result => result === null)).toHaveLength(1)
+    expect(
+      results.filter(result => result instanceof BookmarkNotInFailedState)
+    ).toHaveLength(1)
+    await vi.waitFor(async () => {
+      const updated = await findBookmarkById(bookmark.id)
+      expect(updated?.status).toBe('ready')
+    })
+    expect(scrappingService.scrapping).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['submitted', 'processing'])(
+    'should retry a bookmark that a restart left in %s',
+    async status => {
+      const member = await makeMember()
+      const workspace = await makeWorkspace({ ownerId: member.id })
+      await makeMembership(workspace.id, member.id)
+      const bookmark = await makeBookmark({
+        workspaceId: workspace.id,
+        memberId: member.id,
+        status,
+        updatedAt: new Date(Date.now() - 11 * 60 * 1000),
+      })
+      const { scrappingService, embeddingService, summarizeService } =
+        makeMockServices()
+
+      const result = await retryBookmark(
+        bookmark.id,
+        scrappingService,
+        embeddingService,
+        summarizeService
+      )
+
+      expect(result).toBeNull()
+    }
+  )
+
+  it('should not retry a bookmark that is still being processed', async () => {
+    const member = await makeMember()
+    const workspace = await makeWorkspace({ ownerId: member.id })
+    await makeMembership(workspace.id, member.id)
+    const bookmark = await makeBookmark({
+      workspaceId: workspace.id,
+      memberId: member.id,
+      status: 'processing',
+    })
+    const { scrappingService, embeddingService, summarizeService } =
+      makeMockServices()
+
+    const result = await retryBookmark(
+      bookmark.id,
+      scrappingService,
+      embeddingService,
+      summarizeService
+    )
+
+    expect(result).toBeInstanceOf(BookmarkNotInFailedState)
   })
 })

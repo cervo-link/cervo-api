@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Member } from '@/domain/entities/member'
@@ -28,7 +29,7 @@ describe('POST /workspaces/:workspaceId/integrations', () => {
       method: 'POST',
       url: `/integrations/v1/workspaces/${workspace.id}/integrations`,
       headers: { authorization: `Bearer ${API_KEY}` },
-      payload: { provider: 'discord', providerId: `guild-${Date.now()}` },
+      payload: { provider: 'discord', providerId: `guild-${randomUUID()}` },
     })
 
     expect(response.statusCode).toBe(201)
@@ -46,22 +47,31 @@ describe('POST /workspaces/:workspaceId/integrations', () => {
     })
 
     expect(response.statusCode).toBe(404)
-    expect(JSON.parse(response.body)).toEqual({ message: 'Workspace not found' })
+    expect(JSON.parse(response.body)).toEqual({
+      message: 'Workspace not found',
+    })
   })
 
   it('should return 422 when integration already exists via API key', async () => {
     const workspace = await makeWorkspace()
-    const integration = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+    const integration = await makeWorkspaceIntegration({
+      workspaceId: workspace.id,
+    })
 
     const response = await app.inject({
       method: 'POST',
       url: `/integrations/v1/workspaces/${workspace.id}/integrations`,
       headers: { authorization: `Bearer ${API_KEY}` },
-      payload: { provider: integration.provider, providerId: integration.providerId },
+      payload: {
+        provider: integration.provider,
+        providerId: integration.providerId,
+      },
     })
 
     expect(response.statusCode).toBe(422)
-    expect(JSON.parse(response.body)).toEqual({ message: 'Integration already exists' })
+    expect(JSON.parse(response.body)).toEqual({
+      message: 'Integration already exists',
+    })
   })
 
   it('should return 401 when API key is missing', async () => {
@@ -86,7 +96,7 @@ describe('POST /workspaces/:workspaceId/integrations', () => {
     const response = await app.inject({
       method: 'POST',
       url: `/api/v1/workspaces/${workspace.id}/integrations`,
-      payload: { provider: 'discord', providerId: `guild-${Date.now()}` },
+      payload: { provider: 'discord', providerId: `guild-${randomUUID()}` },
     })
 
     expect(response.statusCode).toBe(201)
@@ -104,11 +114,13 @@ describe('POST /workspaces/:workspaceId/integrations', () => {
     const response = await app.inject({
       method: 'POST',
       url: `/api/v1/workspaces/${workspace.id}/integrations`,
-      payload: { provider: 'discord', providerId: `guild-${Date.now()}` },
+      payload: { provider: 'discord', providerId: `guild-${randomUUID()}` },
     })
 
     expect(response.statusCode).toBe(403)
-    expect(JSON.parse(response.body)).toEqual({ message: 'Requires ability to manage Workspace' })
+    expect(JSON.parse(response.body)).toEqual({
+      message: 'Requires ability to manage Workspace',
+    })
   })
 
   it('should return 403 via session when workspace does not exist (no membership)', async () => {
@@ -126,11 +138,15 @@ describe('POST /workspaces/:workspaceId/integrations', () => {
 })
 
 describe('GET /workspaces/:workspaceId/integrations', () => {
-  beforeEach(() => { currentMember = null })
+  beforeEach(() => {
+    currentMember = null
+  })
 
   it('should return integrations for a workspace via API key', async () => {
     const workspace = await makeWorkspace()
-    const integration = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+    const integration = await makeWorkspaceIntegration({
+      workspaceId: workspace.id,
+    })
 
     const response = await app.inject({
       method: 'GET',
@@ -176,11 +192,15 @@ describe('GET /workspaces/:workspaceId/integrations', () => {
 })
 
 describe('DELETE /workspaces/:workspaceId/integrations/:integrationId', () => {
-  beforeEach(() => { currentMember = null })
+  beforeEach(() => {
+    currentMember = null
+  })
 
   it('should delete an integration via API key', async () => {
     const workspace = await makeWorkspace()
-    const integration = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+    const integration = await makeWorkspaceIntegration({
+      workspaceId: workspace.id,
+    })
 
     const response = await app.inject({
       method: 'DELETE',
@@ -207,7 +227,9 @@ describe('DELETE /workspaces/:workspaceId/integrations/:integrationId', () => {
     const owner = await makeMember()
     const other = await makeMember()
     const workspace = await makeWorkspace({ ownerId: owner.id })
-    const integration = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+    const integration = await makeWorkspaceIntegration({
+      workspaceId: workspace.id,
+    })
     currentMember = other
 
     const response = await app.inject({
@@ -220,17 +242,24 @@ describe('DELETE /workspaces/:workspaceId/integrations/:integrationId', () => {
 })
 
 describe('PATCH /workspaces/by-integration', () => {
-  beforeEach(() => { currentMember = null })
+  beforeEach(() => {
+    currentMember = null
+  })
 
   it('should update provider name for a known integration', async () => {
     const workspace = await makeWorkspace()
-    const integration = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+    const integration = await makeWorkspaceIntegration({
+      workspaceId: workspace.id,
+    })
 
     const response = await app.inject({
       method: 'PATCH',
       url: '/integrations/v1/workspaces/by-integration',
       headers: { authorization: `Bearer ${API_KEY}` },
-      query: { provider: integration.provider, providerId: integration.providerId },
+      query: {
+        provider: integration.provider,
+        providerId: integration.providerId,
+      },
       payload: { providerName: 'My Server' },
     })
 
@@ -252,17 +281,24 @@ describe('PATCH /workspaces/by-integration', () => {
 })
 
 describe('DELETE /workspaces/by-integration', () => {
-  beforeEach(() => { currentMember = null })
+  beforeEach(() => {
+    currentMember = null
+  })
 
   it('should delete an integration by provider', async () => {
     const workspace = await makeWorkspace()
-    const integration = await makeWorkspaceIntegration({ workspaceId: workspace.id })
+    const integration = await makeWorkspaceIntegration({
+      workspaceId: workspace.id,
+    })
 
     const response = await app.inject({
       method: 'DELETE',
       url: '/integrations/v1/workspaces/by-integration',
       headers: { authorization: `Bearer ${API_KEY}` },
-      query: { provider: integration.provider, providerId: integration.providerId },
+      query: {
+        provider: integration.provider,
+        providerId: integration.providerId,
+      },
     })
 
     expect(response.statusCode).toBe(204)
@@ -277,6 +313,8 @@ describe('DELETE /workspaces/by-integration', () => {
     })
 
     expect(response.statusCode).toBe(404)
-    expect(JSON.parse(response.body)).toEqual({ message: 'Integration not found' })
+    expect(JSON.parse(response.body)).toEqual({
+      message: 'Integration not found',
+    })
   })
 })

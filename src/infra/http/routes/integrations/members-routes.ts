@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
-import { apiKeyAuth } from '@/infra/http/middlewares/api-key-auth'
 import {
   createMemberIdentityController,
   findMemberByIdentityController,
@@ -10,6 +9,7 @@ import {
   createMemberController,
   resolveMemberController,
 } from '@/infra/http/controllers/members-controller'
+import { apiKeyAuth } from '@/infra/http/middlewares/api-key-auth'
 import {
   addMemberToWorkspaceBodySchemaRequest,
   addMemberToWorkspaceBodySchemaResponse,
@@ -30,7 +30,8 @@ export async function integrationsMembersRoutes(app: FastifyInstance) {
     url: '/members/resolve',
     onRequest: [apiKeyAuth],
     schema: {
-      description: 'Resolve or create a shadow member by provider identity (idempotent)',
+      description:
+        'Resolve or create a shadow member by provider identity (idempotent)',
       tags: ['integrations-members'],
       body: resolveMemberBodySchema,
       response: resolveMemberResponseSchema,

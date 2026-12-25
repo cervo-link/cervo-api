@@ -1,9 +1,9 @@
 import { faker } from '@faker-js/faker'
 
 import type { InsertWorkspace } from '@/domain/entities/workspace'
-import { insertWorkspace } from '@/infra/db/repositories/workspaces-repository'
+import { db } from '@/infra/db'
+import { schema } from '@/infra/db/schema'
 import { makeMember } from './make-member'
-import { unwrapOrThrow } from './unwrap'
 
 type Overrides = Partial<InsertWorkspace> & { ownerId?: string }
 
@@ -21,7 +21,11 @@ export function makeRawWorkspace(overrides: Overrides = {}): InsertWorkspace {
 
 export async function makeWorkspace(overrides: Overrides = {}) {
   const ownerId = overrides.ownerId ?? (await makeMember()).id
-  return unwrapOrThrow(
-    await insertWorkspace(makeRawWorkspace({ ...overrides, ownerId }))
-  )
+  // Inserted without an owner membership: specs add the memberships they need.
+  const [workspace] = await db
+    .insert(schema.workspaces)
+    .values(makeRawWorkspace({ ...overrides, ownerId }))
+    .returning()
+  if (!workspace) throw new Error('Workspace was not created')
+  return workspace
 }

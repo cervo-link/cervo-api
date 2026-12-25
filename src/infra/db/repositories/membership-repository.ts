@@ -2,10 +2,10 @@ import { and, asc, eq } from 'drizzle-orm'
 import type { InsertMembership, Membership } from '@/domain/entities/membership'
 import { CannotCreateMembershipAlreadyExists } from '@/domain/errors/cannot-create-membership-already-exists'
 import type { DomainError } from '@/domain/errors/domain-error'
-import { withSpan } from '@/infra/utils/with-span'
 import { db } from '@/infra/db'
 import { type MembershipRole, members, memberships } from '@/infra/db/schema'
 import { handleInsertError } from '@/infra/db/utils/insert-with-error-handling'
+import { withSpan } from '@/infra/utils/with-span'
 
 export async function insertMembership(
   membership: InsertMembership
@@ -33,7 +33,7 @@ export async function findMembership(
           eq(memberships.memberId, memberId)
         )
       )
-    return result
+    return result ?? null
   })
 }
 

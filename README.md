@@ -61,9 +61,10 @@ src/
 │   │   ├── schemas/       # Zod schemas for request/response validation
 │   │   ├── middlewares/   # sessionAuth, apiKeyAuth, requireAbility
 │   │   └── app.ts         # Fastify setup, Swagger UI, error handler
-│   ├── ports/             # TypeScript interfaces for all adapters
-│   └── lib/
-│       └── abilities.ts   # CASL ability definitions (viewer/editor/owner)
+│   └── ports/             # TypeScript interfaces for all adapters
+│
+├── lib/
+│   └── abilities.ts       # CASL ability definitions (viewer/editor/owner)
 │
 ├── tests/
 │   ├── global-setup.ts    # Spins up Testcontainer PostgreSQL + runs migrations
@@ -114,7 +115,7 @@ bun run db:migrate
 bun run dev
 ```
 
-Swagger UI is available at `http://localhost:8090/swagger` in development.
+Swagger UI is available at `http://localhost:8080/swagger` in development.
 
 ### Commands
 
@@ -134,15 +135,19 @@ bun run test:watch       # Watch mode
 bun run test:coverage    # Coverage report
 
 # Code quality
+bun run check            # Biome: format, import order and lint, with fixes
+bun run check:ci         # the same without writing (what CI runs)
 bun run typecheck        # tsc --noEmit
-bun run lint             # Biome lint check
-bun run lint:fix         # Biome lint auto-fix
+bun run db:check         # migrations and snapshots are consistent
+bun run openapi:check    # spec.json matches the routes
 ```
 
 Run a single test file:
 ```bash
-bun --env-file=.env.test run vitest src/domain/services/bookmarks/get-bookmark-service.spec.ts
+bun --env-file=.env.test run vitest run src/domain/services/bookmarks/get-bookmark-service.spec.ts
 ```
+
+Agent and contributor rules are in [AGENTS.md](AGENTS.md).
 
 ---
 
@@ -153,12 +158,17 @@ Copy `.env.example` to `.env` and fill in the values. Bun auto-loads `.env` at s
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `DATABASE_URL` | Yes | — | PostgreSQL connection string |
-| `API_KEY` | Yes | — | API key for all authenticated routes |
-| `PORT` | No | `8090` | HTTP server port |
-| `NODE_ENV` | No | `dev` | `dev`, `production`, or `test` |
+| `API_KEY` | Yes | — | Shared key of `/integrations/v1` (bot and extensions) |
+| `PORT` | No | `8080` | HTTP server port |
+| `NODE_ENV` | No | `test` | `dev`, `production`, or `test` |
+| `LOG_LEVEL` | No | `info` | Fastify log level (`silent` in tests) |
+| `TRUST_PROXY` | No | `false` | `true` only behind a proxy that overwrites `X-Forwarded-For` |
 | `BETTER_AUTH_SECRET` | Yes | — | Secret for Better Auth session signing |
-| `BETTER_AUTH_URL` | No | `http://localhost:8090` | Backend URL for Better Auth |
-| `FRONTEND_URL` | No | `http://localhost:3000` | Frontend URL (trusted origin for CORS) |
+| `BETTER_AUTH_URL` | No | `http://localhost:8080` | Backend URL for Better Auth |
+| `FRONTEND_URL` | No | `http://localhost:3000` | Web app URL: invite links, and the browser origin allowed by CORS and Better Auth |
+| `TRUSTED_ORIGINS` | No | — | Extra browser origins allowed to use the session cookie, comma separated |
+| `DISCORD_CLIENT_ID` | No | — | Discord OAuth client ID |
+| `DISCORD_CLIENT_SECRET` | No | — | Discord OAuth client secret |
 | `GOOGLE_CLIENT_ID` | No | — | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | No | — | Google OAuth client secret |
 | `GITHUB_CLIENT_ID` | No | — | GitHub OAuth client ID |
@@ -183,13 +193,14 @@ openssl rand -hex 32
 
 ## API Reference
 
-All routes except `/health` and `/api/auth/*` require an API key:
+`/api/v1/*` uses the Better Auth session cookie. `/integrations/v1/*` requires the API key in a header:
 
 ```
 Authorization: Bearer <api-key>
 X-API-Key: <api-key>
-?api_key=<api-key>
 ```
+
+The key is not accepted in the query string, where it would end up in logs.
 
 Interactive docs available at `/swagger` (development only).
 
@@ -208,13 +219,15 @@ Interactive docs available at `/swagger` (development only).
 
 ### Bookmarks
 
+On `/api/v1` the member is the one behind the session cookie. Only `/integrations/v1` reads `memberId`, because the shared API key carries no identity. The field is validated on both prefixes (a UUID must be sent), and on `/api/v1` its value is ignored.
+
 **`POST /bookmarks`** — Submit a URL for processing
 
 ```json
 // Request
 {
   "workspaceId": "uuid",
-  "memberId": "uuid",
+  "memberId": "uuid",   // required; its value is read on /integrations/v1 only
   "url": "https://example.com/article",
   "source": "web"   // optional: "web" | "discord" | "raycast" | "api" (default: "web")
 }
@@ -222,8 +235,13 @@ Interactive docs available at `/swagger` (development only).
 // 201 — returns immediately, processing happens in background
 { "id": "uuid", "status": "submitted" }
 
-// 404 — workspace or member not found
+// 400 — the URL is not a public http(s) address
+// 403 — the member is a viewer
+// 404 — workspace or member not found, or the member is not in the workspace
 { "message": "Workspace not found" }
+
+// 409 — the workspace already has this link (a failed one is processed again instead)
+{ "message": "This link is already saved in this workspace" }
 ```
 
 **`GET /bookmarks`** — Search bookmarks by natural language
@@ -231,11 +249,13 @@ Interactive docs available at `/swagger` (development only).
 | Param | Type | Required | Description |
 |---|---|---|---|
 | `workspaceId` | UUID | Yes | |
-| `memberId` | UUID | Yes | |
+| `memberId` | UUID | Yes | Its value is ignored on `/api/v1` |
 | `text` | string | Yes | Natural language search query |
 | `limit` | number | No | 1–50, default 5 |
 
 Only returns results with cosine distance < 0.7 (semantically relevant matches). Returns an empty array if nothing is relevant.
+
+Answers 404 when the workspace or the member does not exist and 403 when the member is not in the workspace.
 
 **Personal workspace behaviour:** if the workspace has `isPersonal: true`, the search spans *all* workspaces the member belongs to — not just the given workspace. This lets a personal workspace act as a centralized view across every workspace the member has joined.
 
@@ -268,10 +288,13 @@ Only returns results with cosine distance < 0.7 (semantically relevant matches).
 // 200
 { "message": "Retry triggered" }
 
-// 404 — bookmark not found
+// 404 — bookmark not found, or the member is not in its workspace
 { "message": "Bookmark not found" }
 
-// 409 — bookmark is not in failed state
+// 403 — the member is a viewer
+
+// 409 — the bookmark is not failed, and has not been stuck in
+// "submitted" or "processing" for more than ten minutes
 { "message": "Bookmark is not in failed state" }
 ```
 
@@ -336,7 +359,7 @@ bookmarks
   memberId      UUID → members.id
   url           TEXT NOT NULL
   urlHashId     CHAR(64) NOT NULL    -- SHA-256 of URL
-  status        TEXT DEFAULT 'submitted'  -- submitted | ready | failed
+  status        TEXT DEFAULT 'submitted'  -- submitted | processing | ready | failed
   title         TEXT                 -- LLM-generated
   description   TEXT                 -- LLM-generated summary
   tags          TEXT[]               -- LLM-generated tags
@@ -403,6 +426,8 @@ When a bookmark is created, the HTTP response returns immediately with `status: 
 ```
 [submitted]
     ↓
+[processing]
+    ↓
 scrape URL content (Firecrawl or ScrapingBee; X/Twitter uses oEmbed)
     ↓ fail → status: failed, failureReason set
 summarize content → description (OpenAI gpt-4o-mini)
@@ -417,20 +442,32 @@ embed description (OpenAI text-embedding-3-small, 1536 dims)
 **Critical steps** (scrape, summarize, embed): failure sets `status: failed` with a `failureReason`.
 **Non-critical steps** (title, tags): failure is silently ignored; bookmark still becomes `ready`.
 
-Failed bookmarks can be retried via `POST /bookmarks/:id/retry`.
+Failed bookmarks can be retried via `POST /bookmarks/:id/retry`. So can a bookmark that a restart left in `submitted` or `processing` for more than ten minutes.
 
 ---
 
 ## Authentication
 
-Better Auth handles OAuth sign-in (Google, GitHub). On first sign-in a `member` record is automatically created.
+Better Auth handles sign-in with email and password, Google, GitHub and Discord. On first sign-in a `member` record and its Personal workspace are created together.
+
+A signed-in member links a Discord account through the provider's sign-in (`linkSocial`). The link is finished only in the browser that started it and in the session of the member who started it, and it moves the bookmarks the Discord identity saved through the bot to that member.
+
+A provider sign-in does not join an existing user by email. When the email of the provider account already has a user and that provider account is not attached to it, the sign-in is refused with `account_not_linked`: an email is not verified at sign-up, so that user may belong to someone else. A signed-in member attaches a provider with `linkSocial`.
+
+Four limits to know:
+
+- **There is no password reset and no email verification.** A person who forgot the password of an account they never used a provider with cannot get in: the provider sign-in with the same email is refused, as said above. A person whose address someone else registered first can neither sign in with a provider nor sign up with it. Both need a mail provider.
+- **A link needs the API's cookies on the provider's redirect back to the API.** They arrive when the API and the web app share a site (`api.example.com` and `app.example.com`). On two different sites they arrive only in a browser that neither blocks nor partitions third-party cookies; in the others the link is refused with `link_session_mismatch`.
+- **A link has 10 minutes, and one browser finishes one link at a time.** The state cookie lasts as long as the state. Starting another link or sign-in in the same browser replaces the cookie, and the first one is then refused.
+- **Sign-in does not check the state cookie** (`account.skipStateCookieCheck` in `src/infra/auth.ts`). A sign-in callback address that was never used signs in whichever browser opens it, so someone can sign another person's browser into their own account. What that person then saves, and a Discord account they connect while in that session, goes to the other account: the link check stops a link that someone else started, not one the person starts inside a planted session. Remove the setting once sign-in is confirmed to work without it on the production addresses.
+
+The session cookie is accepted only from the origins in `FRONTEND_URL` and `TRUSTED_ORIGINS`.
 
 API key auth is used for machine-to-machine calls (bot integrations):
 
 ```
 Authorization: Bearer <api-key>
 X-API-Key: <api-key>
-?api_key=<api-key>
 ```
 
 ---
@@ -460,7 +497,7 @@ const bookmark = await makeBookmark({ workspaceId: workspace.id, memberId: membe
 
 ### OpenAI for AI features
 
-All AI features use OpenAI: `gpt-4o-mini` for summarization/title/tags/explain and `text-embedding-3-small` for 1536-dimension embeddings. Local Ollama adapters (Gemma) remain available and can be switched via `EMBEDDING_PROVIDER` and `SUMMARIZE_PROVIDER` env vars.
+All AI features use OpenAI: `gpt-4o-mini` for summarization/title/tags/explain and `text-embedding-3-small` for 1536-dimension embeddings. Local Ollama adapters (Gemma) remain available and can be switched via `EMBEDDING_PROVIDER` and `SUMMARIZE_PROVIDER` env vars; EmbeddingGemma vectors (768 values) are zero-padded to fit the 1536-dimension column.
 
 ### Relevance threshold on vector search
 

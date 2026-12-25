@@ -1,10 +1,8 @@
-
-
 import type { Member } from '@/domain/entities/member'
 
 declare module 'fastify' {
   interface FastifyRequest {
-    user: { memberId: string }
-    member: Member
+    // Set by sessionAuth. Absent on API-key routes, which carry no identity.
+    member?: Member
   }
 }

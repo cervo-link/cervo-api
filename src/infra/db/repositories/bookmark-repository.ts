@@ -1,31 +1,83 @@
-import { and, asc, eq, getTableColumns, inArray, lt, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  inArray,
+  lt,
+  or,
+  sql,
+} from 'drizzle-orm'
 import type { Bookmark, InsertBookmark } from '@/domain/entities/bookmark'
+import { BookmarkAlreadyExists } from '@/domain/errors/bookmark-already-exists'
 import type { DomainError } from '@/domain/errors/domain-error'
-import { FailedToCreateBookmark } from '@/domain/errors/failed-to-create-bookmark'
 import { withSpan } from '@/infra/utils/with-span'
 import { db } from '..'
 import { schema } from '../schema'
-import { getPgError } from '../utils/get-pg-error'
+import { handleInsertError } from '../utils/insert-with-error-handling'
 
 type BookmarkUpdates = Partial<
-  Pick<Bookmark, 'status' | 'title' | 'description' | 'tags' | 'embedding' | 'failureReason'>
+  Pick<
+    Bookmark,
+    'status' | 'title' | 'description' | 'tags' | 'embedding' | 'failureReason'
+  >
 >
 
 export async function insertBookmark(
   params: InsertBookmark
 ): Promise<Bookmark | DomainError> {
-  return withSpan('insert-bookmark', async () => {
-    try {
-      const [result] = await db
-        .insert(schema.bookmarks)
-        .values(params)
-        .returning()
+  return withSpan('insert-bookmark', () =>
+    handleInsertError(
+      () => db.insert(schema.bookmarks).values(params).returning(),
+      BookmarkAlreadyExists,
+      'Failed to create bookmark'
+    )
+  )
+}
 
-      return result
-    } catch (error) {
-      const pgError = getPgError(error)
-      return new FailedToCreateBookmark(pgError?.message)
-    }
+export async function findBookmarkByUrlHash(
+  workspaceId: string,
+  urlHashId: string
+): Promise<Bookmark | null> {
+  return withSpan('find-bookmark-by-url-hash', async () => {
+    const [result] = await db
+      .select()
+      .from(schema.bookmarks)
+      .where(
+        and(
+          eq(schema.bookmarks.workspaceId, workspaceId),
+          eq(schema.bookmarks.urlHashId, urlHashId)
+        )
+      )
+    return result ?? null
+  })
+}
+
+// Resets a bookmark to "submitted" when it failed, or when it was left
+// unfinished before `stuckBefore` (a restart loses the work in flight).
+// One statement checks and writes, so concurrent callers cannot both win.
+export async function claimBookmarkForRetry(
+  id: string,
+  stuckBefore: Date
+): Promise<boolean> {
+  return withSpan('claim-bookmark-for-retry', async () => {
+    const claimed = await db
+      .update(schema.bookmarks)
+      .set({ status: 'submitted', failureReason: null, updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.bookmarks.id, id),
+          or(
+            eq(schema.bookmarks.status, 'failed'),
+            and(
+              inArray(schema.bookmarks.status, ['submitted', 'processing']),
+              lt(schema.bookmarks.updatedAt, stuckBefore)
+            )
+          )
+        )
+      )
+      .returning({ id: schema.bookmarks.id })
+    return claimed.length > 0
   })
 }
 

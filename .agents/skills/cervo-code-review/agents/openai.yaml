@@ -1,0 +1,5 @@
+interface:
+  display_name: "Cervo Code Review"
+  short_description: "Run a comprehensive Cervo code review"
+policy:
+  allow_implicit_invocation: false

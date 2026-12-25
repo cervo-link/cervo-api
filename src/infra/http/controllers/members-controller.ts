@@ -9,6 +9,7 @@ import { auth } from '@/infra/auth'
 import { findByUserId } from '@/infra/db/repositories/members-repository'
 import { findByOwnerId } from '@/infra/db/repositories/workspaces-repository'
 import { replyWithError } from '@/infra/http/utils/reply-with'
+import { sessionMember } from '@/infra/http/utils/session-member'
 import { logger } from '@/infra/logger'
 import { withSpan } from '@/infra/utils/with-span'
 import {
@@ -22,7 +23,9 @@ export async function createMemberController(
   reply: FastifyReply
 ) {
   return withSpan('create-member', async () => {
-    const { name, username, email } = createMemberBodySchemaRequest.parse(request.body)
+    const { name, username, email } = createMemberBodySchemaRequest.parse(
+      request.body
+    )
 
     const member = await createMember({ name, username, email })
 
@@ -36,8 +39,10 @@ export async function getMeController(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
-  const workspace = await findByOwnerId(request.member.id)
-  return reply.status(200).send({ member: request.member, workspace: workspace ?? null })
+  const workspace = await findByOwnerId(sessionMember(request).id)
+  return reply
+    .status(200)
+    .send({ member: sessionMember(request), workspace: workspace ?? null })
 }
 
 export async function syncMemberController(
@@ -59,20 +64,17 @@ export async function syncMemberController(
       return reply.status(200).send({ member: existing })
     }
 
-    const username = session.user.email
-      .split('@')[0]
-      .toLowerCase()
-      .replace(/[^a-z0-9_]/g, '_')
-
     const result = await createMemberFromOAuth({
       userId: session.user.id,
       name: session.user.name,
       email: session.user.email,
-      username,
     })
 
     if (result instanceof DomainError) {
-      logger.error({ message: result.message }, '[syncMember] failed to create member')
+      logger.error(
+        { message: result.message },
+        '[syncMember] failed to create member'
+      )
       return replyWithError(reply, result)
     }
 
@@ -88,7 +90,11 @@ export async function resolveMemberController(
     const { provider, providerUserId, displayName } =
       resolveMemberBodySchema.parse(request.body)
 
-    const member = await resolveOrCreateMember({ provider, providerUserId, displayName })
+    const member = await resolveOrCreateMember({
+      provider,
+      providerUserId,
+      displayName,
+    })
 
     if (member instanceof DomainError) return replyWithError(reply, member)
 

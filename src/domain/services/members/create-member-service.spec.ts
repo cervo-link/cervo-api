@@ -24,7 +24,9 @@ describe('CreateMemberService', () => {
   it('should be able to return error when username already exists', async () => {
     const member = await makeMember()
 
-    const result = await createMember(makeRawMember({ username: member.username }))
+    const result = await createMember(
+      makeRawMember({ username: member.username })
+    )
 
     expect(result).toBeInstanceOf(CannotCreateDuplicatedMember)
   })
