@@ -21,6 +21,9 @@ async function scrapping(url: string) {
     formats: ['markdown'],
     onlyMainContent: true,
     timeout: TIMEOUT_MS,
+    // Waiting and asking again can pass the 10 minutes after which the
+    // bookmark is retried, and then two runs write to it.
+    autoResume: false,
   })
   return response.markdown ?? ''
 }

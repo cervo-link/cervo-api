@@ -135,6 +135,10 @@ export const auth = betterAuth({
   trustedOrigins: ba.TRUSTED_ORIGINS,
   logger: betterAuthLogger,
   advanced: {
+    // The rate limit counts per client address. Railway puts it in X-Real-IP,
+    // and Better Auth reads no address from an X-Forwarded-For chain, which
+    // would leave everyone in one bucket.
+    ipAddress: { ipAddressHeaders: ['x-real-ip', 'x-forwarded-for'] },
     useSecureCookies: true,
     defaultCookieAttributes: {
       sameSite: 'none',
