@@ -268,28 +268,34 @@ describe('provider sign-in callback', () => {
   // An address is not verified at sign-up, so anyone can hold a user with
   // someone else's email. The owner of the address must not be signed in to
   // that user, and their provider account must not be attached to it.
-  it('does not join a provider account to a user because the email is the same', async () => {
-    const providerUserId = discordUserId()
-    stubDiscord({ id: providerUserId })
-    await auth.api.signUpEmail({
-      body: {
-        name: 'Someone Else',
-        email: `${providerUserId}@example.com`,
-        password: randomUUID(),
-      },
-    })
-    const state = await startSignIn()
+  // Better Auth refuses an unverified user on its own. Only a verified one
+  // shows that `disableImplicitLinking` is still on.
+  it.each([false, true])(
+    'does not join a provider account to a user because the email is the same (verified: %s)',
+    async emailVerified => {
+      const providerUserId = discordUserId()
+      stubDiscord({ id: providerUserId })
+      const { user } = await auth.api.signUpEmail({
+        body: {
+          name: 'Someone Else',
+          email: `${providerUserId}@example.com`,
+          password: randomUUID(),
+        },
+      })
+      const { internalAdapter } = await auth.$context
+      await internalAdapter.updateUser(user.id, { emailVerified })
+      const state = await startSignIn()
 
-    const response = await providerCallback(state)
+      const response = await providerCallback(state)
 
-    const next = new URL(response.headers.get('location') ?? '')
-    expect(next.origin + next.pathname).toBe(`${FRONTEND_URL}/sign-in`)
-    expect(next.searchParams.get('error')).toBe('account_not_linked')
-    expect(cookiesOf(response.headers)).not.toContain('session_token=')
-    const { internalAdapter } = await auth.$context
-    const key = { providerId: 'discord', accountId: providerUserId }
-    expect(await internalAdapter.findAccountByKey(key)).toBeNull()
-  })
+      const next = new URL(response.headers.get('location') ?? '')
+      expect(next.origin + next.pathname).toBe(`${FRONTEND_URL}/sign-in`)
+      expect(next.searchParams.get('error')).toBe('account_not_linked')
+      expect(cookiesOf(response.headers)).not.toContain('session_token=')
+      const key = { providerId: 'discord', accountId: providerUserId }
+      expect(await internalAdapter.findAccountByKey(key)).toBeNull()
+    }
+  )
 })
 
 describe('provider account hooks', () => {
