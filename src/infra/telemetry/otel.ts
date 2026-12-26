@@ -72,9 +72,11 @@ const sdk = new NodeSDK({
     [ATTR_SERVICE_VERSION]: '0.1.0',
   }),
   traceExporter: new OTLPTraceExporter({ url: tracesUrl, headers }),
-  metricReader: new PeriodicExportingMetricReader({
-    exporter: new OTLPMetricExporter({ url: metricsUrl, headers }),
-  }),
+  metricReaders: [
+    new PeriodicExportingMetricReader({
+      exporter: new OTLPMetricExporter({ url: metricsUrl, headers }),
+    }),
+  ],
   instrumentations: [httpInstrumentation],
 })
 
@@ -85,7 +87,7 @@ const logResource = resourceFromAttributes({
 const logExporter = new OTLPLogExporter({ url: logsUrl, headers })
 const loggerProvider = new LoggerProvider({
   resource: logResource,
-  processors: [new BatchLogRecordProcessor(logExporter)],
+  processors: [new BatchLogRecordProcessor({ exporter: logExporter })],
 })
 logs.setGlobalLoggerProvider(loggerProvider)
 
