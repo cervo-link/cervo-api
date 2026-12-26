@@ -85,7 +85,7 @@ const logResource = resourceFromAttributes({
 const logExporter = new OTLPLogExporter({ url: logsUrl, headers })
 const loggerProvider = new LoggerProvider({
   resource: logResource,
-  processors: [new BatchLogRecordProcessor(logExporter)],
+  processors: [new BatchLogRecordProcessor({ exporter: logExporter })],
 })
 logs.setGlobalLoggerProvider(loggerProvider)
 

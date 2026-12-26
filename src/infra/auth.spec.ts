@@ -287,7 +287,8 @@ describe('provider sign-in callback', () => {
     expect(next.searchParams.get('error')).toBe('account_not_linked')
     expect(cookiesOf(response.headers)).not.toContain('session_token=')
     const { internalAdapter } = await auth.$context
-    expect(await internalAdapter.findAccount(providerUserId)).toBeNull()
+    const key = { providerId: 'discord', accountId: providerUserId }
+    expect(await internalAdapter.findAccountByKey(key)).toBeNull()
   })
 })
 
@@ -327,7 +328,10 @@ describe('provider account hooks', () => {
     // The account row exists, the identity does not: the link failed.
     await makeProviderAccount('discord', providerUserId, user.id)
     const { internalAdapter } = await auth.$context
-    const account = await internalAdapter.findAccount(providerUserId)
+    const account = await internalAdapter.findAccountByKey({
+      providerId: 'discord',
+      accountId: providerUserId,
+    })
 
     await internalAdapter.updateAccount(account?.id ?? '', {
       scope: 'identify',

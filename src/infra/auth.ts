@@ -1,4 +1,4 @@
-import { betterAuth } from 'better-auth'
+import { betterAuth, getAuthStateVerificationIdentifier } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { config } from '@/config'
@@ -28,7 +28,11 @@ const requireLinkStarter = createAuthMiddleware(async ctx => {
   const state = ctx.query?.state
   if (typeof state !== 'string') return
 
-  const stored = await ctx.context.internalAdapter.findVerificationValue(state)
+  // The key Better Auth stores the state under. A lookup that misses lets every
+  // link through: the "account link callback" specs fail when it does.
+  const stored = await ctx.context.internalAdapter.findVerificationValue(
+    getAuthStateVerificationIdentifier(state)
+  )
   if (!stored) return
   const { link, errorURL } = JSON.parse(stored.value) as {
     link?: { userId: string }
